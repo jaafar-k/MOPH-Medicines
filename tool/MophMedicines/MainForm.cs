@@ -38,7 +38,7 @@ internal sealed class MainForm : Form
         };
         var help = new Label
         {
-            Text = "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد على سطح المكتب.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
+            Text = "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد في مجلد المستندات.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
             Location = new Point(28, 98),
             Size = new Size(504, 118),
         };
@@ -118,7 +118,7 @@ internal sealed class MainForm : Form
             }
             catch
             {
-                SetStatus($"تم حفظ {result.RowCount:N0} دواء على سطح المكتب.");
+                SetStatus($"تم حفظ {result.RowCount:N0} دواء في مجلد المستندات.");
             }
         }
         catch (OperationCanceledException)
@@ -182,14 +182,16 @@ internal sealed class MainForm : Form
 
     private static string NextOutputPath()
     {
-        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        var stamp = DateTime.Now.ToString("yyyy-MM-dd");
-        var path = Path.Combine(desktop, $"MOPH medicines {stamp}.xlsx");
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MOPH medicines");
+        Directory.CreateDirectory(folder);
+        var stamp = DateTime.Now.ToString("yyyy-MM-dd-HH-mm");
+        var path = Path.Combine(folder, $"MOPH medicines {stamp}.xlsx");
         if (!File.Exists(path))
         {
             return path;
         }
 
-        return Path.Combine(desktop, $"MOPH medicines {DateTime.Now:yyyy-MM-dd HHmm}.xlsx");
+        // Same minute already has a file, so keep both.
+        return Path.Combine(folder, $"MOPH medicines {DateTime.Now:yyyy-MM-dd-HH-mm-ss}.xlsx");
     }
 }
