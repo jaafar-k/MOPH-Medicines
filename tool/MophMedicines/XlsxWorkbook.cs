@@ -9,16 +9,10 @@ internal static class XlsxWorkbook
 {
     private static readonly string[] Headers =
     [
-        "No.",
-        "Drug ID",
-        "ATC",
         "Name",
-        "B/G",
         "Ingredients",
         "Dosage",
         "Pharmaceutical form",
-        "Public price (LBP)",
-        "Price as listed",
         "Code",
         "Registration number",
         "Registration date",
@@ -27,6 +21,12 @@ internal static class XlsxWorkbook
         "Agent",
         "Manufacturer",
         "Country",
+        "No.",
+        "Drug ID",
+        "ATC",
+        "B/G",
+        "Public price (LBP)",
+        "Price as listed",
         "Pharmacist margin",
         "Stratum",
         "Responsible party",
@@ -37,7 +37,7 @@ internal static class XlsxWorkbook
 
     private static readonly double[] Widths =
     [
-        8, 12, 12, 42, 10, 46, 16, 38, 22, 18, 12, 22, 18, 18, 28, 36, 36, 16, 18, 12, 32, 26, 14, 14,
+        42, 46, 16, 38, 12, 22, 18, 18, 28, 36, 36, 16, 8, 12, 12, 10, 22, 18, 18, 12, 32, 26, 14, 14,
     ];
 
     public static void Write(string path, IReadOnlyList<SheetRow> rows)
@@ -83,38 +83,38 @@ internal static class XlsxWorkbook
             var row = rows[r];
             var excelRow = r + 2;
             xml.Append(CultureInfo.InvariantCulture, $"<row r=\"{excelRow}\">");
-            AppendNumber(xml, CellRef(1, excelRow), row.Number, 2);
-            AppendNumber(xml, CellRef(2, excelRow), row.DrugId, 2);
-            AppendText(xml, CellRef(3, excelRow), row.Atc, 0);
-            AppendText(xml, CellRef(4, excelRow), row.Name, 0);
-            AppendText(xml, CellRef(5, excelRow), row.Bg, 0);
-            AppendText(xml, CellRef(6, excelRow), row.Ingredients, 0);
-            AppendText(xml, CellRef(7, excelRow), row.Dosage, 0);
-            AppendText(xml, CellRef(8, excelRow), row.Form, 0);
-            if (row.Price is double price)
-            {
-                AppendNumber(xml, CellRef(9, excelRow), price, 3);
-            }
-            else
-            {
-                AppendText(xml, CellRef(9, excelRow), "", 0);
-            }
-            AppendText(xml, CellRef(10, excelRow), row.PriceText, 0);
-            AppendText(xml, CellRef(11, excelRow), row.Code, 0);
-            AppendText(xml, CellRef(12, excelRow), row.RegistrationNumber, 0);
+            AppendText(xml, CellRef(1, excelRow), row.Name, 0);
+            AppendText(xml, CellRef(2, excelRow), row.Ingredients, 0);
+            AppendText(xml, CellRef(3, excelRow), row.Dosage, 0);
+            AppendText(xml, CellRef(4, excelRow), row.Form, 0);
+            AppendText(xml, CellRef(5, excelRow), row.Code, 0);
+            AppendText(xml, CellRef(6, excelRow), row.RegistrationNumber, 0);
             if (row.RegistrationDate is DateTime date)
             {
-                AppendNumber(xml, CellRef(13, excelRow), ExcelDate(date), 5);
+                AppendNumber(xml, CellRef(7, excelRow), ExcelDate(date), 5);
             }
             else
             {
-                AppendText(xml, CellRef(13, excelRow), Convert.ToString(row.RegistrationDate, CultureInfo.InvariantCulture) ?? "", 0);
+                AppendText(xml, CellRef(7, excelRow), Convert.ToString(row.RegistrationDate, CultureInfo.InvariantCulture) ?? "", 0);
             }
-            AppendText(xml, CellRef(14, excelRow), row.Presentation, 0);
-            AppendText(xml, CellRef(15, excelRow), row.Route, 0);
-            AppendText(xml, CellRef(16, excelRow), row.Agent, 0);
-            AppendText(xml, CellRef(17, excelRow), row.Manufacturer, 0);
-            AppendText(xml, CellRef(18, excelRow), row.Country, 0);
+            AppendText(xml, CellRef(8, excelRow), row.Presentation, 0);
+            AppendText(xml, CellRef(9, excelRow), row.Route, 0);
+            AppendText(xml, CellRef(10, excelRow), row.Agent, 0);
+            AppendText(xml, CellRef(11, excelRow), row.Manufacturer, 0);
+            AppendText(xml, CellRef(12, excelRow), row.Country, 0);
+            AppendNumber(xml, CellRef(13, excelRow), row.Number, 2);
+            AppendNumber(xml, CellRef(14, excelRow), row.DrugId, 2);
+            AppendText(xml, CellRef(15, excelRow), row.Atc, 0);
+            AppendText(xml, CellRef(16, excelRow), row.Bg, 0);
+            if (row.Price is double price)
+            {
+                AppendNumber(xml, CellRef(17, excelRow), price, 3);
+            }
+            else
+            {
+                AppendText(xml, CellRef(17, excelRow), "", 0);
+            }
+            AppendText(xml, CellRef(18, excelRow), row.PriceText, 0);
             if (row.PharmacistMargin is double margin)
             {
                 AppendNumber(xml, CellRef(19, excelRow), margin, 4);
