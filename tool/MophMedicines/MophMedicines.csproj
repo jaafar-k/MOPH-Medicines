@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon></ApplicationIcon>
+    <AssemblyName>MOPH-Medicines</AssemblyName>
+    <RootNamespace>MophMedicines</RootNamespace>
+    <Version>1.0.0</Version>
+    <Company>MOPH medicines export</Company>
+    <Product>MOPH medicines</Product>
+    <Description>Updates the Lebanon registered-medicines Excel file from the Ministry of Public Health directory.</Description>
+  </PropertyGroup>
+</Project>

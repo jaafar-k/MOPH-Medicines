@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MophMedicines</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\MophMedicines\CdpClient.cs" />
+    <Compile Include="..\MophMedicines\ExportProgress.cs" />
+    <Compile Include="..\MophMedicines\MedicineExport.cs" />
+    <Compile Include="..\MophMedicines\XlsxWorkbook.cs" />
+  </ItemGroup>
+</Project>

@@ -1,24 +1,25 @@
 # MOPH registered medicines
 
-One Excel sheet with every medicine listed in the Lebanese Ministry of Public Health National Drugs Database:
+This project keeps the Lebanese Ministry of Public Health registered-medicines directory in one Excel sheet.
 
-https://moph.gov.lb/s/content/ujcwr2
+Source directory: https://moph.gov.lb/s/content/ujcwr2
 
-The directory is split across 377 pages. This sheet collects all of those listings into `moph-registered-medicines.xlsx`.
+## File to send
 
-## What is in the sheet
+Send `MOPH-Medicines.exe`. It is a Windows program. The computer needs Microsoft Edge or Google Chrome, which most Windows computers already have.
 
-The workbook has one sheet, `Medicines`, with 6,023 rows. Each row is one product on the public directory. The visible list columns are included, plus the extra fields shown when a product is opened:
+1. Double-click `MOPH-Medicines.exe`.
+2. If Windows says the publisher is unknown, choose More info, then Run anyway.
+3. Click **Update Excel**.
+4. Leave the browser window and the program open until the Excel file opens.
+5. The file is saved on the Desktop as `MOPH medicines` plus the date.
 
-- ATC, name, B/G, ingredients, dosage, pharmaceutical form, public price in Lebanese pounds
-- Code, registration number and date, presentation, route of administration
-- Agent, manufacturer, country, pharmacist margin, stratum
-- Responsible party and country, price index date, status
+The update takes several minutes. Each run downloads the current list, so the Excel file matches the ministry directory at that moment.
 
-Rows follow the same order as the directory. The header row is frozen, and filters are on.
+`moph-registered-medicines.xlsx` is an earlier export of the same directory, kept here for reference.
 
-This export was taken from the ministry site on 16 December 2026. Prices and registration details can change when the ministry publishes a new price index.
+## Rebuild the Windows program
 
-## Open the file
-
-Open `moph-registered-medicines.xlsx` in Excel, LibreOffice, or Google Sheets.
+```bash
+dotnet publish tool/MophMedicines/MophMedicines.csproj -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
+```
