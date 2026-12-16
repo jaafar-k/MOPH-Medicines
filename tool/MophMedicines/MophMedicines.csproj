@@ -9,9 +9,9 @@
     <ApplicationIcon></ApplicationIcon>
     <AssemblyName>MOPH-Medicines</AssemblyName>
     <RootNamespace>MophMedicines</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Company>MOPH medicines export</Company>
-    <Product>MOPH medicines</Product>
-    <Description>Updates the Lebanon registered-medicines Excel file from the Ministry of Public Health directory.</Description>
+    <Product>أدوية وزارة الصحة</Product>
+    <Description>يحفظ قائمة الأدوية المسجّلة لدى وزارة الصحة العامة في ملف إكسل.</Description>
   </PropertyGroup>
 </Project>

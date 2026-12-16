@@ -61,8 +61,7 @@ internal sealed class CdpClient : IAsyncDisposable
             cancellationToken);
         if (result.TryGetProperty("exceptionDetails", out var details))
         {
-            var text = details.TryGetProperty("text", out var message) ? message.GetString() : "The page script failed.";
-            throw new InvalidOperationException(text);
+            throw new InvalidOperationException("تعذّرت قراءة صفحة الوزارة.");
         }
 
         return result.GetProperty("result").GetProperty("value");
@@ -117,7 +116,7 @@ internal sealed class CdpClient : IAsyncDisposable
         var response = await completion.Task.WaitAsync(cancellationToken);
         if (response.TryGetProperty("error", out var error))
         {
-            throw new InvalidOperationException(error.ToString());
+            throw new InvalidOperationException("تعذّر الاتصال بالمتصفح.");
         }
 
         return response.GetProperty("result");

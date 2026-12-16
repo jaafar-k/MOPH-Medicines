@@ -12,22 +12,24 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "MOPH medicines";
+        Text = "أدوية وزارة الصحة";
+        RightToLeft = RightToLeft.Yes;
+        RightToLeftLayout = true;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        ClientSize = new Size(520, 340);
+        ClientSize = new Size(540, 390);
         Font = new Font("Segoe UI", 11F);
         BackColor = Color.White;
 
         var title = new Label
         {
-            Text = "MOPH medicines",
+            Text = "أدوية وزارة الصحة",
             Font = new Font("Segoe UI", 18F, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(28, 24),
+            Location = new Point(28, 22),
         };
-        var arabic = new Label
+        var subtitle = new Label
         {
             Text = "الدليل الوطني للأدوية المسجّلة في لبنان",
             AutoSize = true,
@@ -36,35 +38,35 @@ internal sealed class MainForm : Form
         };
         var help = new Label
         {
-            Text = "Click the button to download the current ministry list into one Excel file on your Desktop.\r\nA browser window will open. Leave it open until this window says the file is ready.\r\nاضغط الزر لحفظ القائمة الحالية في ملف إكسل على سطح المكتب.",
+            Text = "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد على سطح المكتب.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
             Location = new Point(28, 98),
-            Size = new Size(464, 78),
+            Size = new Size(484, 100),
         };
 
-        updateButton.Text = "Update Excel    تحديث ملف الإكسل";
-        updateButton.Location = new Point(28, 186);
-        updateButton.Size = new Size(464, 44);
+        updateButton.Text = "تحديث ملف الإكسل";
+        updateButton.Location = new Point(28, 210);
+        updateButton.Size = new Size(484, 44);
         updateButton.BackColor = Color.FromArgb(31, 78, 121);
         updateButton.ForeColor = Color.White;
         updateButton.FlatStyle = FlatStyle.Flat;
         updateButton.FlatAppearance.BorderSize = 0;
         updateButton.Click += async (_, _) => await UpdateExcelAsync();
 
-        progressBar.Location = new Point(28, 244);
-        progressBar.Size = new Size(464, 16);
+        progressBar.Location = new Point(28, 268);
+        progressBar.Size = new Size(484, 16);
         progressBar.Style = ProgressBarStyle.Continuous;
 
-        statusLabel.Location = new Point(28, 268);
-        statusLabel.Size = new Size(464, 40);
-        statusLabel.Text = "Ready.    جاهز.";
+        statusLabel.Location = new Point(28, 294);
+        statusLabel.Size = new Size(484, 44);
+        statusLabel.Text = "جاهز.";
 
-        pathLabel.Location = new Point(28, 308);
-        pathLabel.Size = new Size(464, 22);
+        pathLabel.Location = new Point(28, 344);
+        pathLabel.Size = new Size(484, 28);
         pathLabel.ForeColor = Color.FromArgb(70, 70, 70);
         pathLabel.AutoEllipsis = true;
 
         Controls.Add(title);
-        Controls.Add(arabic);
+        Controls.Add(subtitle);
         Controls.Add(help);
         Controls.Add(updateButton);
         Controls.Add(progressBar);
@@ -85,7 +87,7 @@ internal sealed class MainForm : Form
         updateButton.Enabled = false;
         progressBar.Style = ProgressBarStyle.Marquee;
         pathLabel.Text = "";
-        SetStatus("Starting...");
+        SetStatus("جارٍ البدء...");
 
         var progress = new Progress<ExportProgress>(update =>
         {
@@ -107,25 +109,37 @@ internal sealed class MainForm : Form
             progressBar.Maximum = 1;
             progressBar.Value = 1;
             pathLabel.Text = result.Path;
-            SetStatus($"Saved {result.RowCount:N0} medicines.    تم حفظ الملف.");
+            SetStatus($"تم حفظ {result.RowCount:N0} دواء.");
             try
             {
                 Process.Start(new ProcessStartInfo(result.Path) { UseShellExecute = true });
             }
             catch
             {
-                SetStatus($"Saved {result.RowCount:N0} medicines on the Desktop.    الملف على سطح المكتب.");
+                SetStatus($"تم حفظ {result.RowCount:N0} دواء على سطح المكتب.");
             }
         }
         catch (OperationCanceledException)
         {
-            SetStatus("Stopped. The previous Excel file was not changed.");
+            SetStatus("توقف التحديث. لم يتغيّر ملف الإكسل السابق.");
         }
-        catch (Exception ex)
+        catch (IOException)
+        {
+            progressBar.Style = ProgressBarStyle.Continuous;
+            progressBar.Value = 0;
+            SetStatus("تعذّر حفظ الملف. أغلق ملف الإكسل إن كان مفتوحاً ثم أعد المحاولة.");
+        }
+        catch (InvalidOperationException ex)
         {
             progressBar.Style = ProgressBarStyle.Continuous;
             progressBar.Value = 0;
             SetStatus(ex.Message);
+        }
+        catch (Exception)
+        {
+            progressBar.Style = ProgressBarStyle.Continuous;
+            progressBar.Value = 0;
+            SetStatus("تعذّر إكمال التحديث. تحقق من الإنترنت ثم أعد المحاولة.");
         }
         finally
         {
@@ -149,10 +163,12 @@ internal sealed class MainForm : Form
 
         var answer = MessageBox.Show(
             this,
-            "The Excel file is still being updated. Close anyway?",
-            "MOPH medicines",
+            "ما زال تحديث ملف الإكسل جارياً. هل تريد الإغلاق؟",
+            "أدوية وزارة الصحة",
             MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question);
+            MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2,
+            MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
         if (answer != DialogResult.Yes)
         {
             e.Cancel = true;

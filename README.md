@@ -10,7 +10,7 @@ Send `MOPH-Medicines.exe`. It is a Windows program. The computer needs Microsoft
 
 1. Double-click `MOPH-Medicines.exe`.
 2. If Windows says the publisher is unknown, choose More info, then Run anyway.
-3. Click **Update Excel**.
+3. Click **تحديث ملف الإكسل**. The window text is in Arabic.
 4. Leave the browser window and the program open until the Excel file opens.
 5. The file is saved on the Desktop as `MOPH medicines` plus the date.
 

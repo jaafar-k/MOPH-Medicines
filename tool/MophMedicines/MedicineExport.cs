@@ -14,7 +14,7 @@ internal sealed class MedicineExport
         var browserPath = FindBrowser();
         if (browserPath == null)
         {
-            throw new InvalidOperationException("Microsoft Edge or Google Chrome is required. Install one of them, then try again.");
+            throw new InvalidOperationException("يلزم Microsoft Edge أو Google Chrome. ثبّت أحدهما ثم أعد المحاولة.");
         }
 
         var profile = Path.Combine(Path.GetTempPath(), "moph-medicines-" + Guid.NewGuid().ToString("N"));
@@ -25,7 +25,7 @@ internal sealed class MedicineExport
 
         try
         {
-            progress.Report(new ExportProgress("Opening the ministry page...", 0, 0));
+            progress.Report(new ExportProgress("جارٍ فتح صفحة الوزارة...", 0, 0));
             browser = StartBrowser(browserPath, profile, port);
             await WaitForDebuggerAsync(port, cancellationToken);
 
@@ -36,17 +36,17 @@ internal sealed class MedicineExport
             await cdp.NavigateAsync(StartUrl, cancellationToken);
             await WaitForDirectoryAsync(cdp, progress, cancellationToken);
 
-            progress.Report(new ExportProgress("Reading the medicine list...", 0, 0));
+            progress.Report(new ExportProgress("جارٍ قراءة قائمة الأدوية...", 0, 0));
             var first = await FetchPagesAsync(cdp, [1], cancellationToken);
             var lastPage = first.LastPage;
             if (lastPage < 1 || first.Rows.Count == 0)
             {
-                throw new InvalidOperationException("The ministry page opened, but the medicine list was empty.");
+                throw new InvalidOperationException("فُتحت صفحة الوزارة، لكن قائمة الأدوية كانت فارغة.");
             }
 
             var rows = new List<ListRow>(first.Rows.Count * lastPage);
             rows.AddRange(first.Rows);
-            progress.Report(new ExportProgress($"Reading page 1 of {lastPage}...", 1, lastPage));
+            progress.Report(new ExportProgress($"جارٍ قراءة الصفحة 1 من {lastPage}...", 1, lastPage));
 
             for (var page = 2; page <= lastPage; page += 4)
             {
@@ -55,14 +55,14 @@ internal sealed class MedicineExport
                 var fetched = await FetchPagesAsync(cdp, batch, cancellationToken);
                 rows.AddRange(fetched.Rows);
                 var done = Math.Min(page + batch.Length - 1, lastPage);
-                progress.Report(new ExportProgress($"Reading page {done} of {lastPage}...", done, lastPage));
+                progress.Report(new ExportProgress($"جارٍ قراءة الصفحة {done} من {lastPage}...", done, lastPage));
             }
 
             // Promise.all returns each batch in page order, and each page keeps the site row order.
             var ids = rows.Select(row => row.Id).ToList();
             if (ids.Count != ids.Distinct(StringComparer.Ordinal).Count())
             {
-                throw new InvalidOperationException("The medicine list contained duplicate rows, so the Excel file was not saved.");
+                throw new InvalidOperationException("القائمة احتوت على صفوف مكررة، لذلك لم يُحفظ ملف الإكسل.");
             }
 
             var details = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -77,16 +77,16 @@ internal sealed class MedicineExport
                 }
 
                 var done = Math.Min(i + batch.Length, ids.Count);
-                progress.Report(new ExportProgress($"Adding medicine details {done} of {ids.Count}...", done, ids.Count));
+                progress.Report(new ExportProgress($"جارٍ إضافة تفاصيل الأدوية {done} من {ids.Count}...", done, ids.Count));
             }
 
             var missing = ids.Where(id => !details.ContainsKey(id)).ToList();
             if (missing.Count > 0)
             {
-                throw new InvalidOperationException("Some medicine details could not be loaded. Try again in a few minutes.");
+                throw new InvalidOperationException("تعذّر تحميل بعض تفاصيل الأدوية. أعد المحاولة بعد بضع دقائق.");
             }
 
-            progress.Report(new ExportProgress("Saving the Excel file...", ids.Count, ids.Count));
+            progress.Report(new ExportProgress("جارٍ حفظ ملف الإكسل...", ids.Count, ids.Count));
             var sheetRows = BuildSheet(rows, details);
             var tempPath = outputPath + ".partial";
             XlsxWorkbook.Write(tempPath, sheetRows);
@@ -125,13 +125,13 @@ internal sealed class MedicineExport
             }
 
             progress.Report(new ExportProgress(
-                "Waiting for the medicine list. If the browser asks you to confirm you are a person, complete that check.",
+                "بانتظار قائمة الأدوية. إذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
                 0,
                 0));
             await Task.Delay(1000, cancellationToken);
         }
 
-        throw new InvalidOperationException("The ministry page did not open. Check the internet connection and try again.");
+        throw new InvalidOperationException("لم تُفتح صفحة الوزارة. تحقق من الاتصال بالإنترنت ثم أعد المحاولة.");
     }
 
     private static async Task<PageBatch> FetchPagesAsync(CdpClient cdp, IReadOnlyList<int> pages, CancellationToken cancellationToken)
@@ -187,10 +187,10 @@ internal sealed class MedicineExport
 
         var value = await cdp.EvaluateAsync(expression, cancellationToken);
         var batch = JsonSerializer.Deserialize<PageBatch>(value.GetRawText(), JsonOptions)
-            ?? throw new InvalidOperationException("The medicine list could not be read.");
+            ?? throw new InvalidOperationException("تعذّرت قراءة قائمة الأدوية.");
         if (batch.Rows.Any(row => string.IsNullOrWhiteSpace(row.Id)))
         {
-            throw new InvalidOperationException("A medicine row was missing its ID, so the Excel file was not saved.");
+            throw new InvalidOperationException("أحد صفوف الأدوية بلا رقم، لذلك لم يُحفظ ملف الإكسل.");
         }
 
         return batch;
@@ -238,7 +238,7 @@ internal sealed class MedicineExport
         var failed = document.RootElement.GetProperty("failed").GetArrayLength();
         if (failed > 0)
         {
-            throw new InvalidOperationException("Some medicine details could not be loaded. Try again in a few minutes.");
+            throw new InvalidOperationException("تعذّر تحميل بعض تفاصيل الأدوية. أعد المحاولة بعد بضع دقائق.");
         }
 
         var details = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -460,7 +460,7 @@ internal sealed class MedicineExport
             start.Environment["DISPLAY"] = ":1";
         }
 
-        return Process.Start(start) ?? throw new InvalidOperationException("The browser could not be opened.");
+        return Process.Start(start) ?? throw new InvalidOperationException("تعذّر فتح المتصفح.");
     }
 
     private static async Task WaitForDebuggerAsync(int port, CancellationToken cancellationToken)
@@ -489,7 +489,7 @@ internal sealed class MedicineExport
             await Task.Delay(250, cancellationToken);
         }
 
-        throw new InvalidOperationException("The browser opened, but the update tool could not connect to it.");
+        throw new InvalidOperationException("فُتح المتصفح، لكن البرنامج لم يستطع الاتصال به.");
     }
 
     private static async Task<string> ReadDebuggerVersionAsync(int port, CancellationToken cancellationToken)
@@ -497,7 +497,7 @@ internal sealed class MedicineExport
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
         using var document = JsonDocument.Parse(await client.GetStringAsync($"http://127.0.0.1:{port}/json/version", cancellationToken));
         return document.RootElement.GetProperty("webSocketDebuggerUrl").GetString()
-            ?? throw new InvalidOperationException("The browser debugging address was missing.");
+            ?? throw new InvalidOperationException("تعذّر الاتصال بالمتصفح.");
     }
 
     private static int FreePort()
