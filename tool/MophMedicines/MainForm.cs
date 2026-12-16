@@ -18,7 +18,7 @@ internal sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        ClientSize = new Size(540, 390);
+        ClientSize = new Size(560, 490);
         Font = new Font("Segoe UI", 11F);
         BackColor = Color.White;
 
@@ -40,30 +40,32 @@ internal sealed class MainForm : Form
         {
             Text = "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد على سطح المكتب.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
             Location = new Point(28, 98),
-            Size = new Size(484, 100),
+            Size = new Size(504, 118),
         };
 
         updateButton.Text = "تحديث ملف الإكسل";
-        updateButton.Location = new Point(28, 210);
-        updateButton.Size = new Size(484, 44);
+        updateButton.Location = new Point(28, 228);
+        updateButton.Size = new Size(504, 44);
         updateButton.BackColor = Color.FromArgb(31, 78, 121);
         updateButton.ForeColor = Color.White;
         updateButton.FlatStyle = FlatStyle.Flat;
         updateButton.FlatAppearance.BorderSize = 0;
         updateButton.Click += async (_, _) => await UpdateExcelAsync();
 
-        progressBar.Location = new Point(28, 268);
-        progressBar.Size = new Size(484, 16);
+        progressBar.Location = new Point(28, 286);
+        progressBar.Size = new Size(504, 18);
         progressBar.Style = ProgressBarStyle.Continuous;
 
-        statusLabel.Location = new Point(28, 294);
-        statusLabel.Size = new Size(484, 44);
+        // Room for the longest status line after it wraps.
+        statusLabel.Location = new Point(28, 314);
+        statusLabel.Size = new Size(504, 84);
+        statusLabel.AutoEllipsis = false;
         statusLabel.Text = "جاهز.";
 
-        pathLabel.Location = new Point(28, 344);
-        pathLabel.Size = new Size(484, 28);
+        pathLabel.Location = new Point(28, 406);
+        pathLabel.Size = new Size(504, 52);
         pathLabel.ForeColor = Color.FromArgb(70, 70, 70);
-        pathLabel.AutoEllipsis = true;
+        pathLabel.AutoEllipsis = false;
 
         Controls.Add(title);
         Controls.Add(subtitle);
