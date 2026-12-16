@@ -16,5 +16,5 @@ if (args.Length == 1 && args[0] == "--writer-sample")
 var output = args.Length > 0 ? args[0] : "/tmp/moph-check.xlsx";
 var export = new MedicineExport();
 var progress = new Progress<ExportProgress>(update => Console.WriteLine(update.Message));
-var result = await export.RunAsync(output, progress, CancellationToken.None);
+var result = await export.RunAsync(output, progress, CancellationToken.None, includeDetails: true);
 Console.WriteLine($"saved {result.RowCount} rows to {result.Path}");

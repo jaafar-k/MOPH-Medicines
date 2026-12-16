@@ -5,6 +5,7 @@ namespace MophMedicines;
 internal sealed class MainForm : Form
 {
     private readonly Button updateButton = new();
+    private readonly CheckBox detailsCheck = new();
     private readonly Label statusLabel = new();
     private readonly ProgressBar progressBar = new();
     private readonly Label pathLabel = new();
@@ -18,7 +19,7 @@ internal sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        ClientSize = new Size(560, 490);
+        ClientSize = new Size(560, 528);
         Font = new Font("Segoe UI", 11F);
         BackColor = Color.White;
 
@@ -43,8 +44,13 @@ internal sealed class MainForm : Form
             Size = new Size(504, 118),
         };
 
+        detailsCheck.Text = "جلب التفاصيل الإضافية لكل دواء";
+        detailsCheck.Checked = true;
+        detailsCheck.AutoSize = true;
+        detailsCheck.Location = new Point(28, 222);
+
         updateButton.Text = "تحديث ملف الإكسل";
-        updateButton.Location = new Point(28, 228);
+        updateButton.Location = new Point(28, 258);
         updateButton.Size = new Size(504, 44);
         updateButton.BackColor = Color.FromArgb(31, 78, 121);
         updateButton.ForeColor = Color.White;
@@ -52,17 +58,17 @@ internal sealed class MainForm : Form
         updateButton.FlatAppearance.BorderSize = 0;
         updateButton.Click += async (_, _) => await UpdateExcelAsync();
 
-        progressBar.Location = new Point(28, 286);
+        progressBar.Location = new Point(28, 316);
         progressBar.Size = new Size(504, 18);
         progressBar.Style = ProgressBarStyle.Continuous;
 
         // Room for the longest status line after it wraps.
-        statusLabel.Location = new Point(28, 314);
+        statusLabel.Location = new Point(28, 344);
         statusLabel.Size = new Size(504, 84);
         statusLabel.AutoEllipsis = false;
         statusLabel.Text = "جاهز.";
 
-        pathLabel.Location = new Point(28, 406);
+        pathLabel.Location = new Point(28, 436);
         pathLabel.Size = new Size(504, 52);
         pathLabel.ForeColor = Color.FromArgb(70, 70, 70);
         pathLabel.AutoEllipsis = false;
@@ -70,6 +76,7 @@ internal sealed class MainForm : Form
         Controls.Add(title);
         Controls.Add(subtitle);
         Controls.Add(help);
+        Controls.Add(detailsCheck);
         Controls.Add(updateButton);
         Controls.Add(progressBar);
         Controls.Add(statusLabel);
@@ -87,6 +94,7 @@ internal sealed class MainForm : Form
 
         run = new CancellationTokenSource();
         updateButton.Enabled = false;
+        detailsCheck.Enabled = false;
         progressBar.Style = ProgressBarStyle.Marquee;
         pathLabel.Text = "";
         SetStatus("جارٍ البدء...");
@@ -106,7 +114,7 @@ internal sealed class MainForm : Form
         {
             var output = NextOutputPath();
             var export = new MedicineExport();
-            var result = await export.RunAsync(output, progress, run.Token);
+            var result = await export.RunAsync(output, progress, run.Token, detailsCheck.Checked);
             progressBar.Style = ProgressBarStyle.Continuous;
             progressBar.Maximum = 1;
             progressBar.Value = 1;
@@ -148,6 +156,7 @@ internal sealed class MainForm : Form
             run.Dispose();
             run = null;
             updateButton.Enabled = true;
+            detailsCheck.Enabled = true;
         }
     }
 

@@ -9,7 +9,7 @@ internal sealed class MedicineExport
 {
     private const string StartUrl = "https://moph.gov.lb/s/content/ujcwr2";
 
-    public async Task<ExportResult> RunAsync(string outputPath, IProgress<ExportProgress> progress, CancellationToken cancellationToken)
+    public async Task<ExportResult> RunAsync(string outputPath, IProgress<ExportProgress> progress, CancellationToken cancellationToken, bool includeDetails)
     {
         var browserPath = FindBrowser();
         if (browserPath == null)
@@ -66,24 +66,27 @@ internal sealed class MedicineExport
             }
 
             var details = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            for (var i = 0; i < ids.Count; i += 40)
+            if (includeDetails)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var batch = ids.Skip(i).Take(40).ToArray();
-                var chunk = await FetchDetailsAsync(cdp, batch, cancellationToken);
-                foreach (var pair in chunk)
+                for (var i = 0; i < ids.Count; i += 40)
                 {
-                    details[pair.Key] = pair.Value;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var batch = ids.Skip(i).Take(40).ToArray();
+                    var chunk = await FetchDetailsAsync(cdp, batch, cancellationToken);
+                    foreach (var pair in chunk)
+                    {
+                        details[pair.Key] = pair.Value;
+                    }
+
+                    var done = Math.Min(i + batch.Length, ids.Count);
+                    progress.Report(new ExportProgress($"جارٍ إضافة تفاصيل الأدوية {done} من {ids.Count}...", done, ids.Count));
                 }
 
-                var done = Math.Min(i + batch.Length, ids.Count);
-                progress.Report(new ExportProgress($"جارٍ إضافة تفاصيل الأدوية {done} من {ids.Count}...", done, ids.Count));
-            }
-
-            var missing = ids.Where(id => !details.ContainsKey(id)).ToList();
-            if (missing.Count > 0)
-            {
-                throw new InvalidOperationException("تعذّر تحميل بعض تفاصيل الأدوية. أعد المحاولة بعد بضع دقائق.");
+                var missing = ids.Where(id => !details.ContainsKey(id)).ToList();
+                if (missing.Count > 0)
+                {
+                    throw new InvalidOperationException("تعذّر تحميل بعض تفاصيل الأدوية. أعد المحاولة بعد بضع دقائق.");
+                }
             }
 
             progress.Report(new ExportProgress("جارٍ حفظ ملف الإكسل...", ids.Count, ids.Count));
@@ -256,33 +259,35 @@ internal sealed class MedicineExport
         for (var i = 0; i < rows.Count; i++)
         {
             var item = rows[i];
-            var drug = details[item.Id];
-            var price = Number(Text(drug, "price_double")) ?? Number(Text(drug, "public_price")) ?? Number(item.PriceText);
+            var hasDetail = details.TryGetValue(item.Id, out var drug);
+            var price = hasDetail
+                ? Number(Text(drug, "price_double")) ?? Number(Text(drug, "public_price")) ?? Number(item.PriceText)
+                : Number(item.PriceText);
             sheet.Add(new SheetRow(
                 i + 1,
                 int.TryParse(item.Id, out var id) ? id : 0,
-                First(Text(drug, "atc"), item.Atc),
-                First(Text(drug, "brand_name"), item.Name),
-                First(Text(drug, "b_g"), item.Bg),
-                First(Text(drug, "ingredients"), item.Ingredients),
-                First(Text(drug, "strength"), item.Dosage),
-                First(Text(drug, "form"), item.Form),
+                hasDetail ? First(Text(drug, "atc"), item.Atc) : item.Atc,
+                hasDetail ? First(Text(drug, "brand_name"), item.Name) : item.Name,
+                hasDetail ? First(Text(drug, "b_g"), item.Bg) : item.Bg,
+                hasDetail ? First(Text(drug, "ingredients"), item.Ingredients) : item.Ingredients,
+                hasDetail ? First(Text(drug, "strength"), item.Dosage) : item.Dosage,
+                hasDetail ? First(Text(drug, "form"), item.Form) : item.Form,
                 price,
                 Clean(item.PriceText),
-                Text(drug, "code"),
-                Text(drug, "registration_nb"),
-                RegistrationDate(drug),
-                Text(drug, "presentation"),
-                Text(drug, "route"),
-                Text(drug, "agent"),
-                Text(drug, "manufacturer"),
-                Text(drug, "country"),
-                Number(Text(drug, "pharmacist_margin")),
-                Text(drug, "stratum"),
-                Text(drug, "responsible_party_name"),
-                Text(drug, "responsible_party_country"),
-                Text(drug, "exch_dates"),
-                Status(drug)));
+                hasDetail ? Text(drug, "code") : "",
+                hasDetail ? Text(drug, "registration_nb") : "",
+                hasDetail ? RegistrationDate(drug) : "",
+                hasDetail ? Text(drug, "presentation") : "",
+                hasDetail ? Text(drug, "route") : "",
+                hasDetail ? Text(drug, "agent") : "",
+                hasDetail ? Text(drug, "manufacturer") : "",
+                hasDetail ? Text(drug, "country") : "",
+                hasDetail ? Number(Text(drug, "pharmacist_margin")) : null,
+                hasDetail ? Text(drug, "stratum") : "",
+                hasDetail ? Text(drug, "responsible_party_name") : "",
+                hasDetail ? Text(drug, "responsible_party_country") : "",
+                hasDetail ? Text(drug, "exch_dates") : "",
+                hasDetail ? Status(drug) : ""));
         }
 
         return sheet;
