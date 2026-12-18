@@ -13,6 +13,33 @@ if (args.Length == 1 && args[0] == "--writer-sample")
     return;
 }
 
+if (args.Length >= 1 && args[0] == "--url")
+{
+    Console.WriteLine(PageUrl.Sanitize(args.Length > 1 ? args[1] : ""));
+    return;
+}
+
+if (args.Length >= 2 && args[0] == "--tables")
+{
+    var pageUrl = PageUrl.Sanitize(args[1]);
+    Console.WriteLine(pageUrl);
+    var tables = await new PageTableExport().ReadAsync(pageUrl, new Progress<string>(Console.WriteLine), CancellationToken.None);
+    for (var i = 0; i < tables.Count; i++)
+    {
+        Console.WriteLine(tables[i].Label(i + 1));
+        Console.WriteLine(string.Join(" | ", tables[i].Headers));
+        if (tables[i].Rows.Count > 0)
+        {
+            Console.WriteLine(string.Join(" | ", tables[i].Rows[0]));
+        }
+    }
+
+    var tableOutput = args.Length > 2 ? args[2] : "/tmp/page-table.xlsx";
+    PageTableExport.Save(tableOutput, tables[0]);
+    Console.WriteLine("saved " + tableOutput);
+    return;
+}
+
 var output = args.Length > 0 ? args[0] : "/tmp/moph-check.xlsx";
 var export = new MedicineExport();
 var progress = new Progress<ExportProgress>(update => Console.WriteLine(update.Message));

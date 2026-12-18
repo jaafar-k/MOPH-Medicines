@@ -61,7 +61,7 @@ internal sealed class CdpClient : IAsyncDisposable
             cancellationToken);
         if (result.TryGetProperty("exceptionDetails", out var details))
         {
-            throw new InvalidOperationException("تعذّرت قراءة صفحة الوزارة.");
+            throw new InvalidOperationException("تعذّرت قراءة الصفحة.");
         }
 
         return result.GetProperty("result").GetProperty("value");

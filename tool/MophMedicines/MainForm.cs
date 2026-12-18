@@ -9,80 +9,164 @@ internal sealed class MainForm : Form
     private readonly Label statusLabel = new();
     private readonly ProgressBar progressBar = new();
     private readonly Label pathLabel = new();
+    private readonly TextBox urlBox = new();
+    private readonly Label cleanUrlLabel = new();
+    private readonly Button readTablesButton = new();
+    private readonly ListBox tableList = new();
+    private readonly Button saveTableButton = new();
+    private readonly Label tableStatusLabel = new();
+    private readonly Label tablePathLabel = new();
+    private readonly List<PageTable> tables = [];
     private CancellationTokenSource? run;
 
     public MainForm()
     {
-        Text = "أدوية وزارة الصحة";
+        Text = "تصدير إلى إكسل";
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        ClientSize = new Size(560, 528);
+        ClientSize = new Size(620, 680);
         Font = new Font("Segoe UI", 11F);
         BackColor = Color.White;
 
+        var tabs = new TabControl
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Point(16, 8),
+        };
+        tabs.TabPages.Add(BuildMedicinePage());
+        tabs.TabPages.Add(BuildTablePage());
+        Controls.Add(tabs);
+
+        FormClosing += OnFormClosing;
+    }
+
+    private TabPage BuildMedicinePage()
+    {
+        var page = new TabPage("أدوية وزارة الصحة") { BackColor = Color.White, Padding = new Padding(12) };
         var title = new Label
         {
             Text = "أدوية وزارة الصحة",
             Font = new Font("Segoe UI", 18F, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(28, 22),
+            Location = new Point(20, 16),
         };
         var subtitle = new Label
         {
             Text = "الدليل الوطني للأدوية المسجّلة في لبنان",
             AutoSize = true,
-            Location = new Point(28, 62),
+            Location = new Point(20, 56),
             ForeColor = Color.FromArgb(40, 70, 100),
         };
         var help = new Label
         {
             Text = "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد في مجلد المستندات.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
-            Location = new Point(28, 98),
-            Size = new Size(504, 118),
+            Location = new Point(20, 92),
+            Size = new Size(540, 110),
         };
 
         detailsCheck.Text = "جلب التفاصيل الإضافية لكل دواء";
         detailsCheck.Checked = true;
         detailsCheck.AutoSize = true;
-        detailsCheck.Location = new Point(28, 222);
+        detailsCheck.Location = new Point(20, 210);
 
-        updateButton.Text = "تحديث ملف الإكسل";
-        updateButton.Location = new Point(28, 258);
-        updateButton.Size = new Size(504, 44);
-        updateButton.BackColor = Color.FromArgb(31, 78, 121);
-        updateButton.ForeColor = Color.White;
-        updateButton.FlatStyle = FlatStyle.Flat;
-        updateButton.FlatAppearance.BorderSize = 0;
+        StylePrimary(updateButton, "تحديث ملف الإكسل", new Point(20, 246));
         updateButton.Click += async (_, _) => await UpdateExcelAsync();
 
-        progressBar.Location = new Point(28, 316);
-        progressBar.Size = new Size(504, 18);
+        progressBar.Location = new Point(20, 304);
+        progressBar.Size = new Size(540, 18);
         progressBar.Style = ProgressBarStyle.Continuous;
 
-        // Room for the longest status line after it wraps.
-        statusLabel.Location = new Point(28, 344);
-        statusLabel.Size = new Size(504, 84);
+        statusLabel.Location = new Point(20, 332);
+        statusLabel.Size = new Size(540, 84);
         statusLabel.AutoEllipsis = false;
         statusLabel.Text = "جاهز.";
 
-        pathLabel.Location = new Point(28, 436);
-        pathLabel.Size = new Size(504, 52);
+        pathLabel.Location = new Point(20, 424);
+        pathLabel.Size = new Size(540, 52);
         pathLabel.ForeColor = Color.FromArgb(70, 70, 70);
         pathLabel.AutoEllipsis = false;
 
-        Controls.Add(title);
-        Controls.Add(subtitle);
-        Controls.Add(help);
-        Controls.Add(detailsCheck);
-        Controls.Add(updateButton);
-        Controls.Add(progressBar);
-        Controls.Add(statusLabel);
-        Controls.Add(pathLabel);
+        page.Controls.Add(title);
+        page.Controls.Add(subtitle);
+        page.Controls.Add(help);
+        page.Controls.Add(detailsCheck);
+        page.Controls.Add(updateButton);
+        page.Controls.Add(progressBar);
+        page.Controls.Add(statusLabel);
+        page.Controls.Add(pathLabel);
+        return page;
+    }
 
-        FormClosing += OnFormClosing;
+    private TabPage BuildTablePage()
+    {
+        var page = new TabPage("جدول من صفحة") { BackColor = Color.White, Padding = new Padding(12) };
+        var help = new Label
+        {
+            Text = "الصق رابط صفحة واحدة. البرنامج ينظّف الرابط، يفتح الصفحة، ويعرض الجداول الموجودة فيها.\r\nاختر جدولاً ثم احفظه في ملف إكسل. الصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد.",
+            Location = new Point(20, 16),
+            Size = new Size(540, 72),
+        };
+        var urlLabel = new Label
+        {
+            Text = "رابط الصفحة",
+            AutoSize = true,
+            Location = new Point(20, 96),
+        };
+        urlBox.Location = new Point(20, 124);
+        urlBox.Size = new Size(540, 32);
+        urlBox.RightToLeft = RightToLeft.No;
+
+        cleanUrlLabel.Location = new Point(20, 162);
+        cleanUrlLabel.Size = new Size(540, 40);
+        cleanUrlLabel.ForeColor = Color.FromArgb(40, 70, 100);
+        cleanUrlLabel.AutoEllipsis = true;
+
+        StylePrimary(readTablesButton, "قراءة الجداول", new Point(20, 208));
+        readTablesButton.Click += async (_, _) => await ReadTablesAsync();
+
+        tableList.Location = new Point(20, 266);
+        tableList.Size = new Size(540, 140);
+        tableList.IntegralHeight = false;
+
+        saveTableButton.Text = "حفظ الجدول في إكسل";
+        saveTableButton.Location = new Point(20, 418);
+        saveTableButton.Size = new Size(540, 40);
+        saveTableButton.Enabled = false;
+        saveTableButton.Click += (_, _) => SaveSelectedTable();
+
+        tableStatusLabel.Location = new Point(20, 468);
+        tableStatusLabel.Size = new Size(540, 56);
+        tableStatusLabel.Text = "جاهز.";
+
+        tablePathLabel.Location = new Point(20, 528);
+        tablePathLabel.Size = new Size(540, 40);
+        tablePathLabel.ForeColor = Color.FromArgb(70, 70, 70);
+        tablePathLabel.AutoEllipsis = true;
+
+        page.Controls.Add(help);
+        page.Controls.Add(urlLabel);
+        page.Controls.Add(urlBox);
+        page.Controls.Add(cleanUrlLabel);
+        page.Controls.Add(readTablesButton);
+        page.Controls.Add(tableList);
+        page.Controls.Add(saveTableButton);
+        page.Controls.Add(tableStatusLabel);
+        page.Controls.Add(tablePathLabel);
+        return page;
+    }
+
+    private static void StylePrimary(Button button, string text, Point location)
+    {
+        button.Text = text;
+        button.Location = location;
+        button.Size = new Size(540, 44);
+        button.BackColor = Color.FromArgb(31, 78, 121);
+        button.ForeColor = Color.White;
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderSize = 0;
     }
 
     private async Task UpdateExcelAsync()
@@ -93,8 +177,7 @@ internal sealed class MainForm : Form
         }
 
         run = new CancellationTokenSource();
-        updateButton.Enabled = false;
-        detailsCheck.Enabled = false;
+        SetBusy(true);
         progressBar.Style = ProgressBarStyle.Marquee;
         pathLabel.Text = "";
         SetStatus("جارٍ البدء...");
@@ -112,7 +195,7 @@ internal sealed class MainForm : Form
 
         try
         {
-            var output = NextOutputPath();
+            var output = NextOutputPath("MOPH medicines", "MOPH medicines");
             var export = new MedicineExport();
             var result = await export.RunAsync(output, progress, run.Token, detailsCheck.Checked);
             progressBar.Style = ProgressBarStyle.Continuous;
@@ -120,43 +203,151 @@ internal sealed class MainForm : Form
             progressBar.Value = 1;
             pathLabel.Text = result.Path;
             SetStatus($"تم حفظ {result.RowCount:N0} دواء.");
-            try
-            {
-                Process.Start(new ProcessStartInfo(result.Path) { UseShellExecute = true });
-            }
-            catch
-            {
-                SetStatus($"تم حفظ {result.RowCount:N0} دواء في مجلد المستندات.");
-            }
+            OpenFile(result.Path, () => SetStatus($"تم حفظ {result.RowCount:N0} دواء في مجلد المستندات."));
         }
-        catch (OperationCanceledException)
+        catch (Exception ex)
         {
-            SetStatus("توقف التحديث. لم يتغيّر ملف الإكسل السابق.");
-        }
-        catch (IOException)
-        {
-            progressBar.Style = ProgressBarStyle.Continuous;
-            progressBar.Value = 0;
-            SetStatus("تعذّر حفظ الملف. أغلق ملف الإكسل إن كان مفتوحاً ثم أعد المحاولة.");
-        }
-        catch (InvalidOperationException ex)
-        {
-            progressBar.Style = ProgressBarStyle.Continuous;
-            progressBar.Value = 0;
-            SetStatus(ex.Message);
-        }
-        catch (Exception)
-        {
-            progressBar.Style = ProgressBarStyle.Continuous;
-            progressBar.Value = 0;
-            SetStatus("تعذّر إكمال التحديث. تحقق من الإنترنت ثم أعد المحاولة.");
+            ShowExportError(ex, SetStatus, progressBar);
         }
         finally
         {
-            run.Dispose();
-            run = null;
-            updateButton.Enabled = true;
-            detailsCheck.Enabled = true;
+            EndRun();
+        }
+    }
+
+    private async Task ReadTablesAsync()
+    {
+        if (run != null)
+        {
+            return;
+        }
+
+        string pageUrl;
+        try
+        {
+            pageUrl = PageUrl.Sanitize(urlBox.Text);
+        }
+        catch (InvalidOperationException ex)
+        {
+            tableStatusLabel.Text = ex.Message;
+            return;
+        }
+
+        urlBox.Text = pageUrl;
+        cleanUrlLabel.Text = "الرابط بعد التنظيف: " + pageUrl;
+        tables.Clear();
+        tableList.Items.Clear();
+        saveTableButton.Enabled = false;
+        tablePathLabel.Text = "";
+
+        run = new CancellationTokenSource();
+        SetBusy(true);
+        tableStatusLabel.Text = "جارٍ البدء...";
+        var progress = new Progress<string>(text => tableStatusLabel.Text = text);
+
+        try
+        {
+            var export = new PageTableExport();
+            var found = await export.ReadAsync(pageUrl, progress, run.Token);
+            tables.AddRange(found);
+            for (var i = 0; i < tables.Count; i++)
+            {
+                tableList.Items.Add(tables[i].Label(i + 1));
+            }
+
+            tableList.SelectedIndex = 0;
+            saveTableButton.Enabled = true;
+            tableStatusLabel.Text = tables.Count == 1
+                ? "وُجد جدول واحد. يمكنك حفظه في إكسل."
+                : $"وُجد {tables.Count} جداول. اختر واحداً ثم احفظه.";
+        }
+        catch (Exception ex)
+        {
+            ShowExportError(ex, text => tableStatusLabel.Text = text, null);
+        }
+        finally
+        {
+            EndRun();
+        }
+    }
+
+    private void SaveSelectedTable()
+    {
+        if (tableList.SelectedIndex < 0 || tableList.SelectedIndex >= tables.Count)
+        {
+            tableStatusLabel.Text = "اختر جدولاً أولاً.";
+            return;
+        }
+
+        try
+        {
+            var output = NextOutputPath("جداول الصفحات", "جدول");
+            PageTableExport.Save(output, tables[tableList.SelectedIndex]);
+            tablePathLabel.Text = output;
+            tableStatusLabel.Text = "تم حفظ الجدول.";
+            OpenFile(output, () => tableStatusLabel.Text = "تم حفظ الجدول في مجلد المستندات.");
+        }
+        catch (IOException)
+        {
+            tableStatusLabel.Text = "تعذّر حفظ الملف. أغلق ملف الإكسل إن كان مفتوحاً ثم أعد المحاولة.";
+        }
+        catch (Exception ex)
+        {
+            tableStatusLabel.Text = ex is InvalidOperationException ? ex.Message : "تعذّر حفظ الجدول.";
+        }
+    }
+
+    private void SetBusy(bool busy)
+    {
+        updateButton.Enabled = !busy;
+        detailsCheck.Enabled = !busy;
+        readTablesButton.Enabled = !busy;
+        urlBox.Enabled = !busy;
+        saveTableButton.Enabled = !busy && tables.Count > 0;
+    }
+
+    private void EndRun()
+    {
+        run?.Dispose();
+        run = null;
+        SetBusy(false);
+    }
+
+    private static void ShowExportError(Exception ex, Action<string> setStatus, ProgressBar? bar)
+    {
+        if (bar != null)
+        {
+            bar.Style = ProgressBarStyle.Continuous;
+            bar.Value = 0;
+        }
+
+        if (ex is OperationCanceledException)
+        {
+            setStatus("توقف التحديث.");
+        }
+        else if (ex is IOException)
+        {
+            setStatus("تعذّر حفظ الملف. أغلق ملف الإكسل إن كان مفتوحاً ثم أعد المحاولة.");
+        }
+        else if (ex is InvalidOperationException)
+        {
+            setStatus(ex.Message);
+        }
+        else
+        {
+            setStatus("تعذّر إكمال العملية. تحقق من الإنترنت ثم أعد المحاولة.");
+        }
+    }
+
+    private static void OpenFile(string path, Action fallback)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch
+        {
+            fallback();
         }
     }
 
@@ -174,8 +365,8 @@ internal sealed class MainForm : Form
 
         var answer = MessageBox.Show(
             this,
-            "ما زال تحديث ملف الإكسل جارياً. هل تريد الإغلاق؟",
-            "أدوية وزارة الصحة",
+            "ما زالت العملية جارية. هل تريد الإغلاق؟",
+            "تصدير إلى إكسل",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question,
             MessageBoxDefaultButton.Button2,
@@ -189,18 +380,17 @@ internal sealed class MainForm : Form
         run.Cancel();
     }
 
-    private static string NextOutputPath()
+    private static string NextOutputPath(string folderName, string filePrefix)
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MOPH medicines");
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), folderName);
         Directory.CreateDirectory(folder);
         var stamp = DateTime.Now.ToString("yyyy-MM-dd-HH-mm");
-        var path = Path.Combine(folder, $"MOPH medicines {stamp}.xlsx");
+        var path = Path.Combine(folder, $"{filePrefix} {stamp}.xlsx");
         if (!File.Exists(path))
         {
             return path;
         }
 
-        // Same minute already has a file, so keep both.
-        return Path.Combine(folder, $"MOPH medicines {DateTime.Now:yyyy-MM-dd-HH-mm-ss}.xlsx");
+        return Path.Combine(folder, $"{filePrefix} {DateTime.Now:yyyy-MM-dd-HH-mm-ss}.xlsx");
     }
 }

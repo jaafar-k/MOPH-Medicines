@@ -42,6 +42,16 @@ internal static class XlsxWorkbook
 
     public static void Write(string path, IReadOnlyList<SheetRow> rows)
     {
+        Save(path, "Medicines", Sheet(rows));
+    }
+
+    public static void WriteTable(string path, string sheetName, IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows)
+    {
+        Save(path, sheetName, TableSheet(headers, rows));
+    }
+
+    private static void Save(string path, string sheetName, string sheetXml)
+    {
         if (File.Exists(path))
         {
             File.Delete(path);
@@ -51,10 +61,51 @@ internal static class XlsxWorkbook
         using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
         WriteEntry(zip, "[Content_Types].xml", ContentTypes());
         WriteEntry(zip, "_rels/.rels", RootRels());
-        WriteEntry(zip, "xl/workbook.xml", Workbook());
+        WriteEntry(zip, "xl/workbook.xml", Workbook(sheetName));
         WriteEntry(zip, "xl/_rels/workbook.xml.rels", WorkbookRels());
         WriteEntry(zip, "xl/styles.xml", Styles());
-        WriteEntry(zip, "xl/worksheets/sheet1.xml", Sheet(rows));
+        WriteEntry(zip, "xl/worksheets/sheet1.xml", sheetXml);
+    }
+
+    private static string TableSheet(IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows)
+    {
+        var lastRow = rows.Count + 1;
+        var lastCol = CellRef(headers.Count, 1);
+        lastCol = lastCol[..^1];
+        var xml = new StringBuilder();
+        xml.Append("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""");
+        xml.Append("""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">""");
+        xml.Append("""<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>""");
+        xml.Append("<cols>");
+        for (var i = 0; i < headers.Count; i++)
+        {
+            var width = Math.Clamp(headers[i].Length + 6, 12, 42);
+            xml.Append(CultureInfo.InvariantCulture, $"<col min=\"{i + 1}\" max=\"{i + 1}\" width=\"{width}\" customWidth=\"1\"/>");
+        }
+        xml.Append("</cols><sheetData>");
+        xml.Append("<row r=\"1\" ht=\"32\" customHeight=\"1\">");
+        for (var i = 0; i < headers.Count; i++)
+        {
+            AppendText(xml, CellRef(i + 1, 1), headers[i], 1);
+        }
+        xml.Append("</row>");
+
+        for (var r = 0; r < rows.Count; r++)
+        {
+            var excelRow = r + 2;
+            xml.Append(CultureInfo.InvariantCulture, $"<row r=\"{excelRow}\">");
+            for (var c = 0; c < headers.Count; c++)
+            {
+                var value = c < rows[r].Count ? rows[r][c] : "";
+                AppendText(xml, CellRef(c + 1, excelRow), value, 0);
+            }
+            xml.Append("</row>");
+        }
+
+        xml.Append("</sheetData>");
+        xml.Append(CultureInfo.InvariantCulture, $"<autoFilter ref=\"A1:{lastCol}{lastRow}\"/>");
+        xml.Append("</worksheet>");
+        return xml.ToString();
     }
 
     private static string Sheet(IReadOnlyList<SheetRow> rows)
@@ -211,15 +262,18 @@ internal static class XlsxWorkbook
         </Relationships>
         """;
 
-    private static string Workbook() =>
-        """
+    private static string Workbook(string sheetName)
+    {
+        var safe = Escape(sheetName.Length == 0 ? "Sheet1" : sheetName[..Math.Min(sheetName.Length, 31)]);
+        return $"""
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
           <sheets>
-            <sheet name="Medicines" sheetId="1" r:id="rId1"/>
+            <sheet name="{safe}" sheetId="1" r:id="rId1"/>
           </sheets>
         </workbook>
         """;
+    }
 
     private static string WorkbookRels() =>
         """

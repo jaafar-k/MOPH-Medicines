@@ -15,6 +15,10 @@ Send `MOPH-Medicines.exe`. It is a Windows program. The computer needs Microsoft
 5. Leave the browser window and the program open until the Excel file opens.
 6. The file is saved in `Documents\MOPH medicines` as `MOPH medicines` plus the date and time.
 
+## Table from one page
+
+The second tab, **جدول من صفحة**, takes a page address, keeps an `http` or `https` link, and lists the HTML tables on that single page. Choose one table and save it as Excel in `Documents\جداول الصفحات`. Pages split across several pages are not collected yet.
+
 With the extra details checked, the update takes several minutes. Each run downloads the current list, so the Excel file matches the ministry directory at that moment.
 
 `moph-registered-medicines.xlsx` is an earlier export of the same directory, kept here for reference.
