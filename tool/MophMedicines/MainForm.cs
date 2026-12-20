@@ -24,6 +24,19 @@ internal sealed class MainForm : Form
         Text = "تصدير إلى إكسل";
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
+        ShowIcon = true;
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath))
+            {
+                Icon = Icon.ExtractAssociatedIcon(exePath);
+            }
+        }
+        catch (ArgumentException)
+        {
+            // The window still opens if the icon cannot be read.
+        }
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -35,6 +48,8 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             Padding = new Point(16, 8),
+            RightToLeft = RightToLeft.Yes,
+            RightToLeftLayout = true,
         };
         tabs.TabPages.Add(BuildMedicinePage());
         tabs.TabPages.Add(BuildTablePage());
@@ -45,7 +60,7 @@ internal sealed class MainForm : Form
 
     private TabPage BuildMedicinePage()
     {
-        var page = new TabPage("أدوية وزارة الصحة") { BackColor = Color.White, Padding = new Padding(12) };
+        var page = new TabPage("أدوية وزارة الصحة") { BackColor = Color.White, Padding = new Padding(12), RightToLeft = RightToLeft.Yes };
         var title = new Label
         {
             Text = "أدوية وزارة الصحة",
@@ -82,7 +97,7 @@ internal sealed class MainForm : Form
         statusLabel.Location = new Point(20, 332);
         statusLabel.Size = new Size(540, 84);
         statusLabel.AutoEllipsis = false;
-        statusLabel.Text = "جاهز.";
+        statusLabel.Text = "";
 
         pathLabel.Location = new Point(20, 424);
         pathLabel.Size = new Size(540, 52);
@@ -102,7 +117,7 @@ internal sealed class MainForm : Form
 
     private TabPage BuildTablePage()
     {
-        var page = new TabPage("جدول من صفحة") { BackColor = Color.White, Padding = new Padding(12) };
+        var page = new TabPage("جدول من صفحة") { BackColor = Color.White, Padding = new Padding(12), RightToLeft = RightToLeft.Yes };
         var help = new Label
         {
             Text = "الصق رابط صفحة واحدة. البرنامج ينظّف الرابط، يفتح الصفحة، ويعرض الجداول الموجودة فيها.\r\nاختر جدولاً ثم احفظه في ملف إكسل. الصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد.",
@@ -139,7 +154,7 @@ internal sealed class MainForm : Form
 
         tableStatusLabel.Location = new Point(20, 468);
         tableStatusLabel.Size = new Size(540, 56);
-        tableStatusLabel.Text = "جاهز.";
+        tableStatusLabel.Text = "";
 
         tablePathLabel.Location = new Point(20, 528);
         tablePathLabel.Size = new Size(540, 40);

@@ -6,12 +6,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>MOPH-Medicines</AssemblyName>
     <RootNamespace>MophMedicines</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Company>MOPH medicines export</Company>
     <Product>أدوية وزارة الصحة</Product>
     <Description>يحفظ قائمة الأدوية المسجّلة لدى وزارة الصحة العامة في ملف إكسل.</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="app.ico" />
+  </ItemGroup>
 </Project>
