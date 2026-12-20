@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -9,7 +9,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>MOPH-Medicines</AssemblyName>
     <RootNamespace>MophMedicines</RootNamespace>
-    <Version>1.4.1</Version>
+    <Version>1.5.0</Version>
     <Company>MOPH medicines export</Company>
     <Product>أدوية وزارة الصحة</Product>
     <Description>يحفظ قائمة الأدوية المسجّلة لدى وزارة الصحة العامة في ملف إكسل.</Description>

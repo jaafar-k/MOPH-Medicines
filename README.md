@@ -9,7 +9,7 @@ Source directory: https://moph.gov.lb/s/content/ujcwr2
 Send one of these Windows programs. Both need Microsoft Edge or Google Chrome, which most Windows computers already have.
 
 - `MOPH-Medicines.exe` includes .NET. Use this when the computer should not need a separate .NET install.
-- `MOPH-Medicines-app.exe` is the app only. It needs the .NET 8 Desktop Runtime for Windows x64.
+- `MOPH-Medicines-app.exe` is the app only. It needs the .NET 10 Desktop Runtime for Windows x64.
 
 1. Double-click `MOPH-Medicines.exe`.
 2. If Windows says the publisher is unknown, choose More info, then Run anyway.
