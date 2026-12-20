@@ -9,7 +9,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>MOPH-Medicines</AssemblyName>
     <RootNamespace>MophMedicines</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Company>MOPH medicines export</Company>
     <Product>أدوية وزارة الصحة</Product>
     <Description>يحفظ قائمة الأدوية المسجّلة لدى وزارة الصحة العامة في ملف إكسل.</Description>

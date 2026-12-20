@@ -4,6 +4,9 @@ namespace MophMedicines;
 
 internal sealed class MainForm : Form
 {
+    private readonly TabControl tabs = new();
+    private readonly FlowLayoutPanel medicineStack = CreateStack();
+    private readonly FlowLayoutPanel tableStack = CreateStack();
     private readonly Button updateButton = new();
     private readonly CheckBox detailsCheck = new();
     private readonly Label statusLabel = new();
@@ -18,6 +21,7 @@ internal sealed class MainForm : Form
     private readonly Label tablePathLabel = new();
     private readonly List<PageTable> tables = [];
     private CancellationTokenSource? run;
+    private bool fitting;
 
     public MainForm()
     {
@@ -37,151 +41,166 @@ internal sealed class MainForm : Form
         {
             // The window still opens if the icon cannot be read.
         }
+
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        ClientSize = new Size(620, 680);
+        ClientSize = new Size(620, 360);
         Font = new Font("Segoe UI", 11F);
         BackColor = Color.White;
 
-        var tabs = new TabControl
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Point(16, 8),
-            RightToLeft = RightToLeft.Yes,
-            RightToLeftLayout = true,
-        };
+        tabs.Dock = DockStyle.Fill;
+        tabs.Padding = new Point(16, 8);
+        tabs.RightToLeft = RightToLeft.Yes;
+        tabs.RightToLeftLayout = true;
+        tabs.SelectedIndexChanged += (_, _) => FitWindow();
         tabs.TabPages.Add(BuildMedicinePage());
         tabs.TabPages.Add(BuildTablePage());
         Controls.Add(tabs);
 
         FormClosing += OnFormClosing;
+        Shown += (_, _) => FitWindow();
     }
 
     private TabPage BuildMedicinePage()
     {
-        var page = new TabPage("أدوية وزارة الصحة") { BackColor = Color.White, Padding = new Padding(12), RightToLeft = RightToLeft.Yes };
-        var title = new Label
-        {
-            Text = "أدوية وزارة الصحة",
-            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
-            AutoSize = true,
-            Location = new Point(20, 16),
-        };
-        var subtitle = new Label
-        {
-            Text = "الدليل الوطني للأدوية المسجّلة في لبنان",
-            AutoSize = true,
-            Location = new Point(20, 56),
-            ForeColor = Color.FromArgb(40, 70, 100),
-        };
-        var help = new Label
-        {
-            Text = "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد في مجلد المستندات.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
-            Location = new Point(20, 92),
-            Size = new Size(540, 110),
-        };
+        var page = CreatePage("أدوية وزارة الصحة", medicineStack);
+        medicineStack.Controls.Add(MakeLabel("أدوية وزارة الصحة", new Font("Segoe UI", 18F, FontStyle.Bold), Color.Black));
+        medicineStack.Controls.Add(MakeLabel("الدليل الوطني للأدوية المسجّلة في لبنان", Font, Color.FromArgb(40, 70, 100)));
+        medicineStack.Controls.Add(MakeLabel(
+            "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد في مجلد المستندات.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
+            Font,
+            Color.Black));
 
         detailsCheck.Text = "جلب التفاصيل الإضافية لكل دواء";
         detailsCheck.Checked = true;
         detailsCheck.AutoSize = true;
-        detailsCheck.Location = new Point(20, 210);
+        detailsCheck.RightToLeft = RightToLeft.Yes;
+        detailsCheck.Margin = new Padding(3, 10, 3, 8);
+        medicineStack.Controls.Add(detailsCheck);
 
-        StylePrimary(updateButton, "تحديث ملف الإكسل", new Point(20, 246));
+        StylePrimary(updateButton, "تحديث ملف الإكسل");
         updateButton.Click += async (_, _) => await UpdateExcelAsync();
+        medicineStack.Controls.Add(updateButton);
 
-        progressBar.Location = new Point(20, 304);
-        progressBar.Size = new Size(540, 18);
+        progressBar.Height = 18;
         progressBar.Style = ProgressBarStyle.Continuous;
+        progressBar.RightToLeft = RightToLeft.Yes;
+        progressBar.Visible = false;
+        progressBar.Margin = new Padding(3, 12, 3, 6);
+        medicineStack.Controls.Add(progressBar);
 
-        statusLabel.Location = new Point(20, 332);
-        statusLabel.Size = new Size(540, 84);
-        statusLabel.AutoEllipsis = false;
-        statusLabel.Text = "";
-
-        pathLabel.Location = new Point(20, 424);
-        pathLabel.Size = new Size(540, 52);
+        PrepareMessage(statusLabel, 72);
+        PrepareMessage(pathLabel, 48);
         pathLabel.ForeColor = Color.FromArgb(70, 70, 70);
-        pathLabel.AutoEllipsis = false;
-
-        page.Controls.Add(title);
-        page.Controls.Add(subtitle);
-        page.Controls.Add(help);
-        page.Controls.Add(detailsCheck);
-        page.Controls.Add(updateButton);
-        page.Controls.Add(progressBar);
-        page.Controls.Add(statusLabel);
-        page.Controls.Add(pathLabel);
+        medicineStack.Controls.Add(statusLabel);
+        medicineStack.Controls.Add(pathLabel);
         return page;
     }
 
     private TabPage BuildTablePage()
     {
-        var page = new TabPage("جدول من صفحة") { BackColor = Color.White, Padding = new Padding(12), RightToLeft = RightToLeft.Yes };
-        var help = new Label
-        {
-            Text = "الصق رابط صفحة واحدة. البرنامج ينظّف الرابط، يفتح الصفحة، ويعرض الجداول الموجودة فيها.\r\nاختر جدولاً ثم احفظه في ملف إكسل. الصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد.",
-            Location = new Point(20, 16),
-            Size = new Size(540, 72),
-        };
-        var urlLabel = new Label
-        {
-            Text = "رابط الصفحة",
-            AutoSize = true,
-            Location = new Point(20, 96),
-        };
-        urlBox.Location = new Point(20, 124);
-        urlBox.Size = new Size(540, 32);
+        var page = CreatePage("جدول من صفحة", tableStack);
+        tableStack.Controls.Add(MakeLabel(
+            "الصق رابط صفحة واحدة. البرنامج ينظّف الرابط، يفتح الصفحة، ويعرض الجداول الموجودة فيها.\r\nاختر جدولاً ثم احفظه في ملف إكسل. الصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد.",
+            Font,
+            Color.Black));
+        tableStack.Controls.Add(MakeLabel("رابط الصفحة", Font, Color.Black));
+
+        urlBox.Height = 32;
         urlBox.RightToLeft = RightToLeft.No;
+        urlBox.Margin = new Padding(3, 4, 3, 6);
+        tableStack.Controls.Add(urlBox);
 
-        cleanUrlLabel.Location = new Point(20, 162);
-        cleanUrlLabel.Size = new Size(540, 40);
+        PrepareMessage(cleanUrlLabel, 40);
         cleanUrlLabel.ForeColor = Color.FromArgb(40, 70, 100);
-        cleanUrlLabel.AutoEllipsis = true;
+        tableStack.Controls.Add(cleanUrlLabel);
 
-        StylePrimary(readTablesButton, "قراءة الجداول", new Point(20, 208));
+        StylePrimary(readTablesButton, "قراءة الجداول");
         readTablesButton.Click += async (_, _) => await ReadTablesAsync();
+        tableStack.Controls.Add(readTablesButton);
 
-        tableList.Location = new Point(20, 266);
-        tableList.Size = new Size(540, 140);
+        tableList.Height = 140;
         tableList.IntegralHeight = false;
+        tableList.RightToLeft = RightToLeft.Yes;
+        tableList.Visible = false;
+        tableList.Margin = new Padding(3, 10, 3, 6);
+        tableStack.Controls.Add(tableList);
 
         saveTableButton.Text = "حفظ الجدول في إكسل";
-        saveTableButton.Location = new Point(20, 418);
-        saveTableButton.Size = new Size(540, 40);
+        saveTableButton.Height = 40;
+        saveTableButton.RightToLeft = RightToLeft.Yes;
         saveTableButton.Enabled = false;
+        saveTableButton.Visible = false;
         saveTableButton.Click += (_, _) => SaveSelectedTable();
+        tableStack.Controls.Add(saveTableButton);
 
-        tableStatusLabel.Location = new Point(20, 468);
-        tableStatusLabel.Size = new Size(540, 56);
-        tableStatusLabel.Text = "";
-
-        tablePathLabel.Location = new Point(20, 528);
-        tablePathLabel.Size = new Size(540, 40);
+        PrepareMessage(tableStatusLabel, 56);
+        PrepareMessage(tablePathLabel, 40);
         tablePathLabel.ForeColor = Color.FromArgb(70, 70, 70);
-        tablePathLabel.AutoEllipsis = true;
-
-        page.Controls.Add(help);
-        page.Controls.Add(urlLabel);
-        page.Controls.Add(urlBox);
-        page.Controls.Add(cleanUrlLabel);
-        page.Controls.Add(readTablesButton);
-        page.Controls.Add(tableList);
-        page.Controls.Add(saveTableButton);
-        page.Controls.Add(tableStatusLabel);
-        page.Controls.Add(tablePathLabel);
+        tableStack.Controls.Add(tableStatusLabel);
+        tableStack.Controls.Add(tablePathLabel);
         return page;
     }
 
-    private static void StylePrimary(Button button, string text, Point location)
+    private static TabPage CreatePage(string title, FlowLayoutPanel stack)
+    {
+        var page = new TabPage(title)
+        {
+            BackColor = Color.White,
+            Padding = new Padding(8),
+            RightToLeft = RightToLeft.Yes,
+        };
+        page.Controls.Add(stack);
+        return page;
+    }
+
+    private static FlowLayoutPanel CreateStack()
+    {
+        return new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = false,
+            Padding = new Padding(8, 8, 8, 4),
+            RightToLeft = RightToLeft.Yes,
+            BackColor = Color.White,
+        };
+    }
+
+    private static Label MakeLabel(string text, Font font, Color color)
+    {
+        return new Label
+        {
+            Text = text,
+            Font = font,
+            ForeColor = color,
+            AutoSize = true,
+            RightToLeft = RightToLeft.Yes,
+            Margin = new Padding(3, 2, 3, 4),
+        };
+    }
+
+    private static void PrepareMessage(Label label, int height)
+    {
+        label.Height = height;
+        label.RightToLeft = RightToLeft.Yes;
+        label.AutoEllipsis = false;
+        label.Visible = false;
+        label.Margin = new Padding(3, 4, 3, 4);
+    }
+
+    private static void StylePrimary(Button button, string text)
     {
         button.Text = text;
-        button.Location = location;
-        button.Size = new Size(540, 44);
+        button.Height = 44;
+        button.RightToLeft = RightToLeft.Yes;
         button.BackColor = Color.FromArgb(31, 78, 121);
         button.ForeColor = Color.White;
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = 0;
+        button.Margin = new Padding(3, 4, 3, 4);
     }
 
     private async Task UpdateExcelAsync()
@@ -193,8 +212,9 @@ internal sealed class MainForm : Form
 
         run = new CancellationTokenSource();
         SetBusy(true);
+        progressBar.Visible = true;
         progressBar.Style = ProgressBarStyle.Marquee;
-        pathLabel.Text = "";
+        ShowMessage(pathLabel, "");
         SetStatus("جارٍ البدء...");
 
         var progress = new Progress<ExportProgress>(update =>
@@ -216,7 +236,7 @@ internal sealed class MainForm : Form
             progressBar.Style = ProgressBarStyle.Continuous;
             progressBar.Maximum = 1;
             progressBar.Value = 1;
-            pathLabel.Text = result.Path;
+            ShowMessage(pathLabel, result.Path);
             SetStatus($"تم حفظ {result.RowCount:N0} دواء.");
             OpenFile(result.Path, () => SetStatus($"تم حفظ {result.RowCount:N0} دواء في مجلد المستندات."));
         }
@@ -244,21 +264,23 @@ internal sealed class MainForm : Form
         }
         catch (InvalidOperationException ex)
         {
-            tableStatusLabel.Text = ex.Message;
+            SetTableStatus(ex.Message);
             return;
         }
 
         urlBox.Text = pageUrl;
-        cleanUrlLabel.Text = "الرابط بعد التنظيف: " + pageUrl;
+        ShowMessage(cleanUrlLabel, "الرابط بعد التنظيف: " + pageUrl);
         tables.Clear();
         tableList.Items.Clear();
+        tableList.Visible = false;
         saveTableButton.Enabled = false;
-        tablePathLabel.Text = "";
+        saveTableButton.Visible = false;
+        ShowMessage(tablePathLabel, "");
 
         run = new CancellationTokenSource();
         SetBusy(true);
-        tableStatusLabel.Text = "جارٍ البدء...";
-        var progress = new Progress<string>(text => tableStatusLabel.Text = text);
+        SetTableStatus("جارٍ البدء...");
+        var progress = new Progress<string>(SetTableStatus);
 
         try
         {
@@ -270,15 +292,17 @@ internal sealed class MainForm : Form
                 tableList.Items.Add(tables[i].Label(i + 1));
             }
 
+            tableList.Visible = true;
             tableList.SelectedIndex = 0;
+            saveTableButton.Visible = true;
             saveTableButton.Enabled = true;
-            tableStatusLabel.Text = tables.Count == 1
+            SetTableStatus(tables.Count == 1
                 ? "وُجد جدول واحد. يمكنك حفظه في إكسل."
-                : $"وُجد {tables.Count} جداول. اختر واحداً ثم احفظه.";
+                : $"وُجد {tables.Count} جداول. اختر واحداً ثم احفظه.");
         }
         catch (Exception ex)
         {
-            ShowExportError(ex, text => tableStatusLabel.Text = text, null);
+            ShowExportError(ex, SetTableStatus, null);
         }
         finally
         {
@@ -290,7 +314,7 @@ internal sealed class MainForm : Form
     {
         if (tableList.SelectedIndex < 0 || tableList.SelectedIndex >= tables.Count)
         {
-            tableStatusLabel.Text = "اختر جدولاً أولاً.";
+            SetTableStatus("اختر جدولاً أولاً.");
             return;
         }
 
@@ -298,17 +322,17 @@ internal sealed class MainForm : Form
         {
             var output = NextOutputPath("جداول الصفحات", "جدول");
             PageTableExport.Save(output, tables[tableList.SelectedIndex]);
-            tablePathLabel.Text = output;
-            tableStatusLabel.Text = "تم حفظ الجدول.";
-            OpenFile(output, () => tableStatusLabel.Text = "تم حفظ الجدول في مجلد المستندات.");
+            ShowMessage(tablePathLabel, output);
+            SetTableStatus("تم حفظ الجدول.");
+            OpenFile(output, () => SetTableStatus("تم حفظ الجدول في مجلد المستندات."));
         }
         catch (IOException)
         {
-            tableStatusLabel.Text = "تعذّر حفظ الملف. أغلق ملف الإكسل إن كان مفتوحاً ثم أعد المحاولة.";
+            SetTableStatus("تعذّر حفظ الملف. أغلق ملف الإكسل إن كان مفتوحاً ثم أعد المحاولة.");
         }
         catch (Exception ex)
         {
-            tableStatusLabel.Text = ex is InvalidOperationException ? ex.Message : "تعذّر حفظ الجدول.";
+            SetTableStatus(ex is InvalidOperationException ? ex.Message : "تعذّر حفظ الجدول.");
         }
     }
 
@@ -368,7 +392,79 @@ internal sealed class MainForm : Form
 
     private void SetStatus(string text)
     {
-        statusLabel.Text = text;
+        ShowMessage(statusLabel, text);
+    }
+
+    private void SetTableStatus(string text)
+    {
+        ShowMessage(tableStatusLabel, text);
+    }
+
+    private void ShowMessage(Label label, string text)
+    {
+        label.Text = text;
+        label.Visible = text.Length > 0;
+        FitWindow();
+    }
+
+    private void FitWindow()
+    {
+        if (fitting || !IsHandleCreated || tabs.SelectedTab == null)
+        {
+            return;
+        }
+
+        fitting = true;
+        try
+        {
+            var stack = tabs.SelectedTab == tabs.TabPages[0] ? medicineStack : tableStack;
+            Stretch(stack);
+            stack.PerformLayout();
+
+            var lowest = 0;
+            foreach (Control control in stack.Controls)
+            {
+                if (control.Visible)
+                {
+                    lowest = Math.Max(lowest, control.Bottom);
+                }
+            }
+
+            var contentBottom = stack.PointToScreen(new Point(0, lowest + stack.Padding.Bottom)).Y;
+            var clientBottom = PointToScreen(new Point(0, ClientSize.Height)).Y;
+            var height = ClientSize.Height - (clientBottom - contentBottom) + 12;
+            height = Math.Max(height, 220);
+            if (ClientSize.Height != height)
+            {
+                ClientSize = new Size(620, height);
+            }
+
+            var screen = Screen.FromControl(this).WorkingArea;
+            if (Bottom > screen.Bottom)
+            {
+                Top = Math.Max(screen.Top, screen.Bottom - Height);
+            }
+        }
+        finally
+        {
+            fitting = false;
+        }
+    }
+
+    private static void Stretch(FlowLayoutPanel stack)
+    {
+        var width = Math.Max(240, stack.ClientSize.Width - stack.Padding.Horizontal - 8);
+        foreach (Control control in stack.Controls)
+        {
+            if (control is Label { AutoSize: true } label)
+            {
+                label.MaximumSize = new Size(width, 0);
+            }
+            else if (!control.AutoSize)
+            {
+                control.Width = width;
+            }
+        }
     }
 
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
