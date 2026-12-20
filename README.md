@@ -6,7 +6,10 @@ Source directory: https://moph.gov.lb/s/content/ujcwr2
 
 ## File to send
 
-Send `MOPH-Medicines.exe`. It is a Windows program. The computer needs Microsoft Edge or Google Chrome, which most Windows computers already have.
+Send one of these Windows programs. Both need Microsoft Edge or Google Chrome, which most Windows computers already have.
+
+- `MOPH-Medicines.exe` includes .NET. Use this when the computer should not need a separate .NET install.
+- `MOPH-Medicines-app.exe` is the app only. It needs the .NET 8 Desktop Runtime for Windows x64.
 
 1. Double-click `MOPH-Medicines.exe`.
 2. If Windows says the publisher is unknown, choose More info, then Run anyway.
@@ -27,4 +30,5 @@ With the extra details checked, the update takes several minutes. Each run downl
 
 ```bash
 dotnet publish tool/MophMedicines/MophMedicines.csproj -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
+dotnet publish tool/MophMedicines/MophMedicines.csproj -c Release -r win-x64 --self-contained false -p:EnableWindowsTargeting=true -p:PublishSingleFile=true -p:DebugType=None
 ```
