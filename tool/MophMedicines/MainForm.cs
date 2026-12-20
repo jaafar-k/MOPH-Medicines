@@ -16,7 +16,6 @@ internal sealed class MainForm : Form
     private readonly ProgressBar progressBar = new();
     private readonly Label pathLabel = new();
     private readonly TextBox urlBox = new();
-    private readonly Label cleanUrlLabel = new();
     private readonly Button readTablesButton = new();
     private readonly Panel tableCardsHost = new();
     private readonly Button saveTableButton = new();
@@ -71,10 +70,8 @@ internal sealed class MainForm : Form
         var page = CreatePage("أدوية وزارة الصحة", medicineStack);
         medicineStack.Controls.Add(MakeLabel("أدوية وزارة الصحة", new Font("Segoe UI", 18F, FontStyle.Bold), Color.Black));
         medicineStack.Controls.Add(MakeLabel("الدليل الوطني للأدوية المسجّلة في لبنان", Font, Color.FromArgb(40, 70, 100)));
-        medicineStack.Controls.Add(MakeLabel(
-            "اضغط الزر لحفظ قائمة الوزارة الحالية في ملف إكسل واحد في مجلد المستندات.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى تكتب هذه النافذة أن الملف جاهز.\r\nقد يستغرق التحديث عدة دقائق.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق.",
-            Font,
-            Color.Black));
+        medicineStack.Controls.Add(MakeHelp(
+            "احفظ قائمة الوزارة الحالية في ملف إكسل داخل مجلد المستندات.\r\nستُفتح نافذة متصفح. اتركها مفتوحة حتى يظهر أن الملف جاهز.\r\nإذا طلب المتصفح تأكيد أنك شخص، أكمل ذلك التحقق."));
 
         detailsCheck.Text = "جلب التفاصيل الإضافية لكل دواء";
         detailsCheck.Checked = true;
@@ -105,24 +102,22 @@ internal sealed class MainForm : Form
     private TabPage BuildTablePage()
     {
         var page = CreatePage("جدول من صفحة", tableStack);
-        tableStack.Controls.Add(MakeLabel(
-            "الصق رابط صفحة واحدة. البرنامج ينظّف الرابط، يفتح الصفحة، ويعرض الجداول الموجودة فيها.\r\nاختر جدولاً ثم احفظه في ملف إكسل. الصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد.",
-            Font,
-            Color.Black));
+        tableStack.Controls.Add(MakeHelp(
+            "الصق رابط صفحة واحدة. البرنامج يفتحها ويعرض الجداول الموجودة فيها.\r\nاختر البطاقة المناسبة ثم احفظها في ملف إكسل.\r\nالصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد."));
         tableStack.Controls.Add(MakeLabel("رابط الصفحة", Font, Color.Black));
 
+        urlBox.AutoSize = false;
         urlBox.Height = 32;
         urlBox.RightToLeft = RightToLeft.No;
-        urlBox.Margin = new Padding(3, 4, 3, 6);
+        urlBox.Margin = new Padding(3, 4, 3, 8);
         tableStack.Controls.Add(urlBox);
-
-        PrepareMessage(cleanUrlLabel, 40);
-        cleanUrlLabel.ForeColor = Color.FromArgb(40, 70, 100);
-        tableStack.Controls.Add(cleanUrlLabel);
 
         StylePrimary(readTablesButton, "قراءة الجداول");
         readTablesButton.Click += async (_, _) => await ReadTablesAsync();
         tableStack.Controls.Add(readTablesButton);
+
+        PrepareMessage(tableStatusLabel, 40);
+        tableStack.Controls.Add(tableStatusLabel);
 
         tableCardsHost.Visible = false;
         tableCardsHost.AutoScroll = true;
@@ -139,10 +134,8 @@ internal sealed class MainForm : Form
         saveTableButton.Click += (_, _) => SaveSelectedTable();
         tableStack.Controls.Add(saveTableButton);
 
-        PrepareMessage(tableStatusLabel, 56);
         PrepareMessage(tablePathLabel, 40);
         tablePathLabel.ForeColor = Color.FromArgb(70, 70, 70);
-        tableStack.Controls.Add(tableStatusLabel);
         tableStack.Controls.Add(tablePathLabel);
         return page;
     }
@@ -171,6 +164,27 @@ internal sealed class MainForm : Form
             RightToLeft = RightToLeft.Yes,
             BackColor = Color.White,
         };
+    }
+
+    private static Panel MakeHelp(string text)
+    {
+        var panel = new Panel
+        {
+            BackColor = Color.FromArgb(244, 247, 250),
+            Padding = new Padding(12, 10, 12, 10),
+            RightToLeft = RightToLeft.Yes,
+            Margin = new Padding(3, 4, 3, 12),
+            Height = 72,
+        };
+        panel.Controls.Add(new Label
+        {
+            Name = "help",
+            Text = text,
+            AutoSize = false,
+            RightToLeft = RightToLeft.Yes,
+            ForeColor = Color.FromArgb(45, 58, 72),
+        });
+        return panel;
     }
 
     private static Label MakeLabel(string text, Font font, Color color)
@@ -273,7 +287,6 @@ internal sealed class MainForm : Form
         }
 
         urlBox.Text = pageUrl;
-        ShowMessage(cleanUrlLabel, "الرابط بعد التنظيف: " + pageUrl);
         tables.Clear();
         ClearTableCards();
         saveTableButton.Enabled = false;
@@ -416,6 +429,7 @@ internal sealed class MainForm : Form
         {
             var stack = tabs.SelectedTab == tabs.TabPages[0] ? medicineStack : tableStack;
             Stretch(stack);
+            LayoutHelp(stack);
             LayoutTableCards();
             stack.PerformLayout();
 
@@ -613,10 +627,33 @@ internal sealed class MainForm : Form
             {
                 label.MaximumSize = new Size(width, 0);
             }
+            else if (control is TextBox textBox)
+            {
+                // TextBox.AutoSize is true by default, which otherwise leaves the field at its tiny default width.
+                textBox.AutoSize = false;
+                textBox.Width = width;
+            }
             else if (!control.AutoSize)
             {
                 control.Width = width;
             }
+        }
+    }
+
+    private static void LayoutHelp(FlowLayoutPanel stack)
+    {
+        foreach (Control control in stack.Controls)
+        {
+            if (control is not Panel panel || panel.Controls["help"] is not Label help)
+            {
+                continue;
+            }
+
+            var inner = Math.Max(80, panel.Width - panel.Padding.Horizontal);
+            help.Width = inner;
+            help.Height = MeasureWrap(help, inner);
+            help.Location = new Point(panel.Padding.Left, panel.Padding.Top);
+            panel.Height = help.Height + panel.Padding.Vertical;
         }
     }
 
