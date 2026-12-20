@@ -4,6 +4,9 @@ namespace MophMedicines;
 
 internal sealed class MainForm : Form
 {
+    private const int FormWidth = 680;
+    private const int CardsMaxHeight = 260;
+
     private readonly TabControl tabs = new();
     private readonly FlowLayoutPanel medicineStack = CreateStack();
     private readonly FlowLayoutPanel tableStack = CreateStack();
@@ -15,12 +18,13 @@ internal sealed class MainForm : Form
     private readonly TextBox urlBox = new();
     private readonly Label cleanUrlLabel = new();
     private readonly Button readTablesButton = new();
-    private readonly ListBox tableList = new();
+    private readonly Panel tableCardsHost = new();
     private readonly Button saveTableButton = new();
     private readonly Label tableStatusLabel = new();
     private readonly Label tablePathLabel = new();
     private readonly List<PageTable> tables = [];
     private CancellationTokenSource? run;
+    private int selectedTable = -1;
     private bool fitting;
 
     public MainForm()
@@ -45,7 +49,7 @@ internal sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        ClientSize = new Size(620, 360);
+        ClientSize = new Size(FormWidth, 360);
         Font = new Font("Segoe UI", 11F);
         BackColor = Color.White;
 
@@ -120,12 +124,12 @@ internal sealed class MainForm : Form
         readTablesButton.Click += async (_, _) => await ReadTablesAsync();
         tableStack.Controls.Add(readTablesButton);
 
-        tableList.Height = 140;
-        tableList.IntegralHeight = false;
-        tableList.RightToLeft = RightToLeft.Yes;
-        tableList.Visible = false;
-        tableList.Margin = new Padding(3, 10, 3, 6);
-        tableStack.Controls.Add(tableList);
+        tableCardsHost.Visible = false;
+        tableCardsHost.AutoScroll = true;
+        tableCardsHost.RightToLeft = RightToLeft.Yes;
+        tableCardsHost.BackColor = Color.White;
+        tableCardsHost.Margin = new Padding(3, 10, 3, 6);
+        tableStack.Controls.Add(tableCardsHost);
 
         saveTableButton.Text = "حفظ الجدول في إكسل";
         saveTableButton.Height = 40;
@@ -271,8 +275,7 @@ internal sealed class MainForm : Form
         urlBox.Text = pageUrl;
         ShowMessage(cleanUrlLabel, "الرابط بعد التنظيف: " + pageUrl);
         tables.Clear();
-        tableList.Items.Clear();
-        tableList.Visible = false;
+        ClearTableCards();
         saveTableButton.Enabled = false;
         saveTableButton.Visible = false;
         ShowMessage(tablePathLabel, "");
@@ -287,13 +290,7 @@ internal sealed class MainForm : Form
             var export = new PageTableExport();
             var found = await export.ReadAsync(pageUrl, progress, run.Token);
             tables.AddRange(found);
-            for (var i = 0; i < tables.Count; i++)
-            {
-                tableList.Items.Add(tables[i].Label(i + 1));
-            }
-
-            tableList.Visible = true;
-            tableList.SelectedIndex = 0;
+            ShowTableCards();
             saveTableButton.Visible = true;
             saveTableButton.Enabled = true;
             SetTableStatus(tables.Count == 1
@@ -312,7 +309,7 @@ internal sealed class MainForm : Form
 
     private void SaveSelectedTable()
     {
-        if (tableList.SelectedIndex < 0 || tableList.SelectedIndex >= tables.Count)
+        if (selectedTable < 0 || selectedTable >= tables.Count)
         {
             SetTableStatus("اختر جدولاً أولاً.");
             return;
@@ -321,7 +318,7 @@ internal sealed class MainForm : Form
         try
         {
             var output = NextOutputPath("جداول الصفحات", "جدول");
-            PageTableExport.Save(output, tables[tableList.SelectedIndex]);
+            PageTableExport.Save(output, tables[selectedTable]);
             ShowMessage(tablePathLabel, output);
             SetTableStatus("تم حفظ الجدول.");
             OpenFile(output, () => SetTableStatus("تم حفظ الجدول في مجلد المستندات."));
@@ -419,6 +416,7 @@ internal sealed class MainForm : Form
         {
             var stack = tabs.SelectedTab == tabs.TabPages[0] ? medicineStack : tableStack;
             Stretch(stack);
+            LayoutTableCards();
             stack.PerformLayout();
 
             var lowest = 0;
@@ -436,7 +434,7 @@ internal sealed class MainForm : Form
             height = Math.Max(height, 220);
             if (ClientSize.Height != height)
             {
-                ClientSize = new Size(620, height);
+                ClientSize = new Size(FormWidth, height);
             }
 
             var screen = Screen.FromControl(this).WorkingArea;
@@ -449,6 +447,161 @@ internal sealed class MainForm : Form
         {
             fitting = false;
         }
+    }
+
+    private void ClearTableCards()
+    {
+        selectedTable = -1;
+        tableCardsHost.Controls.Clear();
+        tableCardsHost.Visible = false;
+        tableCardsHost.AutoScrollMinSize = Size.Empty;
+    }
+
+    private void ShowTableCards()
+    {
+        tableCardsHost.Controls.Clear();
+        for (var i = 0; i < tables.Count; i++)
+        {
+            tableCardsHost.Controls.Add(CreateTableCard(i, tables[i]));
+        }
+
+        selectedTable = tables.Count > 0 ? 0 : -1;
+        tableCardsHost.Visible = tables.Count > 0;
+        LayoutTableCards();
+        PaintTableSelection();
+    }
+
+    private Panel CreateTableCard(int index, PageTable table)
+    {
+        var card = new Panel
+        {
+            Tag = index,
+            Cursor = Cursors.Hand,
+            RightToLeft = RightToLeft.Yes,
+            BackColor = Color.White,
+            Padding = new Padding(10, 8, 10, 8),
+        };
+        var title = new Label
+        {
+            Name = "title",
+            AutoSize = false,
+            RightToLeft = RightToLeft.Yes,
+            Font = new Font(Font, FontStyle.Bold),
+            Text = CardTitle(index, table),
+            Cursor = Cursors.Hand,
+        };
+        var columns = new Label
+        {
+            Name = "columns",
+            AutoSize = false,
+            RightToLeft = RightToLeft.Yes,
+            ForeColor = Color.FromArgb(50, 60, 72),
+            Text = CardColumns(table),
+            Cursor = Cursors.Hand,
+        };
+        card.Controls.Add(title);
+        card.Controls.Add(columns);
+        card.Click += (_, _) => SelectTable(index);
+        title.Click += (_, _) => SelectTable(index);
+        columns.Click += (_, _) => SelectTable(index);
+        card.Paint += (_, e) =>
+        {
+            var chosen = (int)card.Tag! == selectedTable;
+            using var pen = new Pen(chosen ? Color.FromArgb(31, 78, 121) : Color.FromArgb(206, 214, 222), chosen ? 2 : 1);
+            e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
+        };
+        return card;
+    }
+
+    private static string CardTitle(int index, PageTable table)
+    {
+        var name = table.Caption.Length > 0 ? table.Caption : "جدول " + (index + 1);
+        return $"{name}  ·  {table.Rows.Count} صفوف";
+    }
+
+    private static string CardColumns(PageTable table)
+    {
+        if (table.Headers.Count == 0)
+        {
+            return "بدون أسماء أعمدة";
+        }
+
+        return string.Join("  ·  ", table.Headers);
+    }
+
+    private void SelectTable(int index)
+    {
+        selectedTable = index;
+        PaintTableSelection();
+    }
+
+    private void PaintTableSelection()
+    {
+        foreach (Control control in tableCardsHost.Controls)
+        {
+            if (control is not Panel card || card.Tag is not int index)
+            {
+                continue;
+            }
+
+            card.BackColor = index == selectedTable ? Color.FromArgb(232, 240, 248) : Color.White;
+            card.Invalidate();
+        }
+    }
+
+    private void LayoutTableCards()
+    {
+        if (!tableCardsHost.Visible || tableCardsHost.Controls.Count == 0)
+        {
+            return;
+        }
+
+        PlaceTableCards();
+        if (tableCardsHost.VerticalScroll.Visible)
+        {
+            PlaceTableCards();
+        }
+    }
+
+    private void PlaceTableCards()
+    {
+        var width = Math.Max(200, tableCardsHost.ClientSize.Width - 8);
+        var y = 2;
+        foreach (Control control in tableCardsHost.Controls)
+        {
+            if (control is not Panel card)
+            {
+                continue;
+            }
+
+            card.Width = width;
+            var inner = Math.Max(80, card.Width - card.Padding.Horizontal);
+            var title = (Label)card.Controls["title"]!;
+            var columns = (Label)card.Controls["columns"]!;
+            title.Width = inner;
+            columns.Width = inner;
+            title.Height = MeasureWrap(title, inner);
+            columns.Height = MeasureWrap(columns, inner);
+            title.Location = new Point(card.Padding.Left, card.Padding.Top);
+            columns.Location = new Point(card.Padding.Left, title.Bottom + 4);
+            card.Height = columns.Bottom + card.Padding.Bottom;
+            card.Location = new Point(2, y);
+            y += card.Height + 6;
+        }
+
+        var contentHeight = y + 2;
+        tableCardsHost.AutoScrollMinSize = new Size(0, contentHeight);
+        tableCardsHost.Height = Math.Min(contentHeight, CardsMaxHeight);
+    }
+
+    private static int MeasureWrap(Label label, int width)
+    {
+        var size = TextRenderer.MeasureText(
+            label.Text,
+            label.Font,
+            new Size(width, 0),
+            TextFormatFlags.RightToLeft | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+        return Math.Max(label.Font.Height, size.Height);
     }
 
     private static void Stretch(FlowLayoutPanel stack)
