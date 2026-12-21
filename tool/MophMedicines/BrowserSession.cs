@@ -19,6 +19,21 @@ internal sealed class BrowserSession : IAsyncDisposable
 
     public CdpClient Client { get; }
 
+    public bool IsAlive
+    {
+        get
+        {
+            try
+            {
+                return !browser.HasExited;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
     public static async Task<BrowserSession> OpenAsync(CancellationToken cancellationToken)
     {
         var browserPath = FindBrowser();

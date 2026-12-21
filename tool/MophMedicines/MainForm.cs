@@ -16,12 +16,17 @@ internal sealed class MainForm : Form
     private readonly ProgressBar progressBar = new();
     private readonly Label pathLabel = new();
     private readonly TextBox urlBox = new();
+    private readonly CheckBox loginCheck = new();
     private readonly Button readTablesButton = new();
+    private readonly TableLayoutPanel sessionActionsPanel = new();
+    private readonly Button scanOpenButton = new();
+    private readonly Button closeBrowserButton = new();
     private readonly Panel tableCardsHost = new();
     private readonly Button saveTableButton = new();
     private readonly Label tableStatusLabel = new();
     private readonly Label tablePathLabel = new();
     private readonly List<PageTable> tables = [];
+    private BrowserSession? tableSession;
     private CancellationTokenSource? run;
     private int selectedTable = -1;
     private bool fitting;
@@ -62,6 +67,7 @@ internal sealed class MainForm : Form
         Controls.Add(tabs);
 
         FormClosing += OnFormClosing;
+        FormClosed += (_, _) => DisposeTableSessionSync();
         Shown += (_, _) => FitWindow();
     }
 
@@ -103,18 +109,54 @@ internal sealed class MainForm : Form
     {
         var page = CreatePage("جدول من صفحة", tableStack);
         tableStack.Controls.Add(MakeHelp(
-            "الصق رابط صفحة واحدة. البرنامج يفتحها ويعرض الجداول الموجودة فيها.\r\nاختر البطاقة المناسبة ثم احفظها في ملف إكسل.\r\nالصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد."));
+            "الصق رابط صفحة واحدة. البرنامج يفتحها ويعرض الجداول الموجودة فيها.\r\nإن كانت الصفحة تحتاج تسجيل دخول، سجّل دخولك في المتصفح ثم اضغط «تم، اقرأ الجداول».\r\nالصفحات المقسّمة على أكثر من صفحة غير مدعومة بعد."));
         tableStack.Controls.Add(MakeLabel("رابط الصفحة", Font, Color.Black));
 
         urlBox.AutoSize = false;
         urlBox.Height = 32;
         urlBox.RightToLeft = RightToLeft.No;
-        urlBox.Margin = new Padding(3, 4, 3, 8);
+        urlBox.Margin = new Padding(3, 4, 3, 6);
         tableStack.Controls.Add(urlBox);
+
+        loginCheck.Text = "الموقع يحتاج تسجيل دخول أولاً";
+        loginCheck.Checked = false;
+        loginCheck.AutoSize = true;
+        loginCheck.RightToLeft = RightToLeft.Yes;
+        loginCheck.Margin = new Padding(3, 2, 3, 8);
+        loginCheck.CheckedChanged += (_, _) => RefreshTableButtons();
+        tableStack.Controls.Add(loginCheck);
 
         StylePrimary(readTablesButton, "قراءة الجداول");
         readTablesButton.Click += async (_, _) => await ReadTablesAsync();
         tableStack.Controls.Add(readTablesButton);
+
+        sessionActionsPanel.ColumnCount = 2;
+        sessionActionsPanel.RowCount = 1;
+        sessionActionsPanel.Height = 44;
+        sessionActionsPanel.RightToLeft = RightToLeft.Yes;
+        sessionActionsPanel.Visible = false;
+        sessionActionsPanel.Margin = new Padding(3, 6, 3, 2);
+        sessionActionsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70F));
+        sessionActionsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
+
+        StylePrimary(scanOpenButton, "تم، اقرأ الجداول");
+        scanOpenButton.Dock = DockStyle.Fill;
+        scanOpenButton.Margin = new Padding(3, 0, 3, 0);
+        scanOpenButton.Click += async (_, _) => await ScanOpenPageAsync();
+
+        closeBrowserButton.Text = "إغلاق المتصفح";
+        closeBrowserButton.Dock = DockStyle.Fill;
+        closeBrowserButton.RightToLeft = RightToLeft.Yes;
+        closeBrowserButton.BackColor = Color.FromArgb(244, 247, 250);
+        closeBrowserButton.ForeColor = Color.FromArgb(45, 58, 72);
+        closeBrowserButton.FlatStyle = FlatStyle.Flat;
+        closeBrowserButton.FlatAppearance.BorderColor = Color.FromArgb(206, 214, 222);
+        closeBrowserButton.Margin = new Padding(3, 0, 3, 0);
+        closeBrowserButton.Click += async (_, _) => await CloseTableBrowserAsync("تم إغلاق المتصفح.");
+
+        sessionActionsPanel.Controls.Add(scanOpenButton, 0, 0);
+        sessionActionsPanel.Controls.Add(closeBrowserButton, 1, 0);
+        tableStack.Controls.Add(sessionActionsPanel);
 
         PrepareMessage(tableStatusLabel, 40);
         tableStack.Controls.Add(tableStatusLabel);
@@ -287,37 +329,203 @@ internal sealed class MainForm : Form
         }
 
         urlBox.Text = pageUrl;
-        tables.Clear();
-        ClearTableCards();
-        saveTableButton.Enabled = false;
-        saveTableButton.Visible = false;
-        ShowMessage(tablePathLabel, "");
+        ResetTableResults();
 
         run = new CancellationTokenSource();
         SetBusy(true);
-        SetTableStatus("جارٍ البدء...");
+        SetTableStatus("جارٍ فتح الصفحة...");
         var progress = new Progress<string>(SetTableStatus);
+        var waitForLogin = loginCheck.Checked;
+        var reusedSession = tableSession != null && tableSession.IsAlive;
+        BrowserSession? session = null;
 
         try
         {
-            var export = new PageTableExport();
-            var found = await export.ReadAsync(pageUrl, progress, run.Token);
-            tables.AddRange(found);
-            ShowTableCards();
-            saveTableButton.Visible = true;
-            saveTableButton.Enabled = true;
-            SetTableStatus(tables.Count == 1
-                ? "وُجد جدول واحد. يمكنك حفظه في إكسل."
-                : $"وُجد {tables.Count} جداول. اختر واحداً ثم احفظه.");
+            if (tableSession != null && !tableSession.IsAlive)
+            {
+                await DisposeTableSessionAsync();
+            }
+
+            session = tableSession ?? await BrowserSession.OpenAsync(run.Token);
+            tableSession = session;
+            await PageTableExport.OpenPageAsync(session, pageUrl, progress, waitForTables: !waitForLogin, run.Token);
+
+            if (waitForLogin)
+            {
+                await BringBrowserToFrontAsync(session, run.Token);
+                SetTableStatus("سجّل دخولك في نافذة المتصفح، وعندما تظهر الصفحة التي تحتوي على الجدول اضغط «تم، اقرأ الجداول».");
+                return;
+            }
+
+            var scan = await PageTableExport.ScanCurrentAsync(session, progress, run.Token);
+            if (scan.HasPasswordInput)
+            {
+                await BringBrowserToFrontAsync(session, run.Token);
+                SetTableStatus("يبدو أن الصفحة تطلب تسجيل الدخول. سجّل دخولك في نافذة المتصفح، وعندما تظهر الصفحة المطلوبة اضغط «تم، اقرأ الجداول».");
+                return;
+            }
+
+            if (scan.Tables.Count == 0)
+            {
+                await BringBrowserToFrontAsync(session, run.Token);
+                SetTableStatus("لم يُعثر على جدول في الصفحة الحالية. إن كنت بحاجة لتسجيل الدخول أو الانتقال إلى الصفحة المطلوبة في نافذة المتصفح، فافعل ذلك ثم اضغط «تم، اقرأ الجداول».");
+                return;
+            }
+
+            ShowFoundTables(scan.Tables);
+            if (!reusedSession)
+            {
+                await DisposeTableSessionAsync();
+            }
         }
         catch (Exception ex)
         {
+            if (tableSession != null && !tableSession.IsAlive)
+            {
+                await DisposeTableSessionAsync();
+            }
+
             ShowExportError(ex, SetTableStatus, null);
         }
         finally
         {
             EndRun();
         }
+    }
+
+    private async Task ScanOpenPageAsync()
+    {
+        if (run != null)
+        {
+            return;
+        }
+
+        if (tableSession == null || !tableSession.IsAlive)
+        {
+            await DisposeTableSessionAsync();
+            RefreshTableButtons();
+            SetTableStatus("أُغلق المتصفح. اضغط «قراءة الجداول» لفتحه من جديد.");
+            return;
+        }
+
+        ResetTableResults();
+        run = new CancellationTokenSource();
+        SetBusy(true);
+        SetTableStatus("جارٍ البحث عن الجداول...");
+        var progress = new Progress<string>(SetTableStatus);
+
+        try
+        {
+            var scan = await PageTableExport.ScanCurrentAsync(tableSession, progress, run.Token);
+            if (scan.Tables.Count == 0)
+            {
+                SetTableStatus("لم يُعثر على جدول في الصفحة المفتوحة بعد. انتقل إلى الصفحة التي تحتوي على الجدول ثم اضغط «تم، اقرأ الجداول».");
+                return;
+            }
+
+            ShowFoundTables(scan.Tables);
+        }
+        catch (Exception ex)
+        {
+            if (tableSession != null && !tableSession.IsAlive)
+            {
+                await DisposeTableSessionAsync();
+            }
+
+            ShowExportError(ex, SetTableStatus, null);
+        }
+        finally
+        {
+            EndRun();
+        }
+    }
+
+    private async Task CloseTableBrowserAsync(string message)
+    {
+        if (run != null)
+        {
+            return;
+        }
+
+        await DisposeTableSessionAsync();
+        RefreshTableButtons();
+        SetTableStatus(message);
+    }
+
+    private void ResetTableResults()
+    {
+        tables.Clear();
+        ClearTableCards();
+        saveTableButton.Enabled = false;
+        saveTableButton.Visible = false;
+        ShowMessage(tablePathLabel, "");
+    }
+
+    private void ShowFoundTables(IReadOnlyList<PageTable> found)
+    {
+        tables.AddRange(found);
+        ShowTableCards();
+        saveTableButton.Visible = true;
+        saveTableButton.Enabled = true;
+        SetTableStatus(tables.Count == 1
+            ? "وُجد جدول واحد. يمكنك حفظه في إكسل."
+            : $"وُجد {tables.Count} جداول. اختر واحداً ثم احفظه.");
+    }
+
+    private static async Task BringBrowserToFrontAsync(BrowserSession session, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await session.Client.BringToFrontAsync(cancellationToken);
+        }
+        catch
+        {
+            // Bringing the browser window forward is best-effort.
+        }
+    }
+
+    private async Task DisposeTableSessionAsync()
+    {
+        var session = tableSession;
+        tableSession = null;
+        if (session != null)
+        {
+            try
+            {
+                await session.DisposeAsync();
+            }
+            catch
+            {
+                // Best-effort cleanup of the temporary browser session.
+            }
+        }
+    }
+
+    private void DisposeTableSessionSync()
+    {
+        var session = tableSession;
+        tableSession = null;
+        if (session != null)
+        {
+            try
+            {
+                Task.Run(() => session.DisposeAsync().AsTask()).Wait(2000);
+            }
+            catch
+            {
+                // Best-effort cleanup when the form closes.
+            }
+        }
+    }
+
+    private void RefreshTableButtons()
+    {
+        var hasOpenSession = tableSession != null && tableSession.IsAlive;
+        sessionActionsPanel.Visible = hasOpenSession;
+        readTablesButton.Text = !hasOpenSession && loginCheck.Checked
+            ? "فتح الصفحة لتسجيل الدخول"
+            : "قراءة الجداول";
+        FitWindow();
     }
 
     private void SaveSelectedTable()
@@ -351,6 +559,9 @@ internal sealed class MainForm : Form
         updateButton.Enabled = !busy;
         detailsCheck.Enabled = !busy;
         readTablesButton.Enabled = !busy;
+        loginCheck.Enabled = !busy;
+        scanOpenButton.Enabled = !busy;
+        closeBrowserButton.Enabled = !busy;
         urlBox.Enabled = !busy;
         saveTableButton.Enabled = !busy && tables.Count > 0;
     }
@@ -360,6 +571,7 @@ internal sealed class MainForm : Form
         run?.Dispose();
         run = null;
         SetBusy(false);
+        RefreshTableButtons();
     }
 
     private static void ShowExportError(Exception ex, Action<string> setStatus, ProgressBar? bar)
@@ -430,6 +642,7 @@ internal sealed class MainForm : Form
             var stack = tabs.SelectedTab == tabs.TabPages[0] ? medicineStack : tableStack;
             Stretch(stack);
             LayoutHelp(stack);
+            LayoutWrappedLabel(tableStatusLabel);
             LayoutTableCards();
             stack.PerformLayout();
 
@@ -606,6 +819,16 @@ internal sealed class MainForm : Form
         var contentHeight = y + 2;
         tableCardsHost.AutoScrollMinSize = new Size(0, contentHeight);
         tableCardsHost.Height = Math.Min(contentHeight, CardsMaxHeight);
+    }
+
+    private static void LayoutWrappedLabel(Label label)
+    {
+        if (!label.Visible || label.Width <= 0)
+        {
+            return;
+        }
+
+        label.Height = MeasureWrap(label, label.Width) + 4;
     }
 
     private static int MeasureWrap(Label label, int width)

@@ -52,6 +52,11 @@ internal sealed class CdpClient : IAsyncDisposable
         return SendAsync("Page.navigate", new { url }, sessionId, cancellationToken);
     }
 
+    public Task BringToFrontAsync(CancellationToken cancellationToken)
+    {
+        return SendAsync("Page.bringToFront", null, sessionId, cancellationToken);
+    }
+
     public async Task<JsonElement> EvaluateAsync(string expression, CancellationToken cancellationToken)
     {
         var result = await SendAsync(
@@ -167,6 +172,13 @@ internal sealed class CdpClient : IAsyncDisposable
         catch (Exception ex)
         {
             FailAll(ex);
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                FailAll(new InvalidOperationException("أُغلق المتصفح."));
+            }
         }
     }
 

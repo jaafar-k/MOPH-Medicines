@@ -8,18 +8,37 @@ internal sealed class PageTableExport
     {
         progress.Report("جارٍ فتح الصفحة...");
         await using var session = await BrowserSession.OpenAsync(cancellationToken);
-        await session.Client.NavigateAsync(pageUrl, cancellationToken);
-        await WaitForPageAsync(session.Client, progress, cancellationToken);
-
-        progress.Report("جارٍ البحث عن الجداول...");
-        var raw = await session.Client.EvaluateAsync(ExtractScript, cancellationToken);
-        var tables = JsonSerializer.Deserialize<List<PageTable>>(raw.GetRawText(), JsonOptions) ?? [];
-        if (tables.Count == 0)
+        await OpenPageAsync(session, pageUrl, progress, waitForTables: true, cancellationToken);
+        var scan = await ScanCurrentAsync(session, progress, cancellationToken);
+        if (scan.Tables.Count == 0)
         {
             throw new InvalidOperationException("لم يُعثر على جدول في هذه الصفحة.");
         }
 
-        return tables;
+        return scan.Tables;
+    }
+
+    public static async Task OpenPageAsync(
+        BrowserSession session,
+        string pageUrl,
+        IProgress<string> progress,
+        bool waitForTables,
+        CancellationToken cancellationToken)
+    {
+        await session.Client.NavigateAsync(pageUrl, cancellationToken);
+        await WaitForPageAsync(session.Client, progress, waitForTables, cancellationToken);
+    }
+
+    public static async Task<PageScanResult> ScanCurrentAsync(
+        BrowserSession session,
+        IProgress<string> progress,
+        CancellationToken cancellationToken)
+    {
+        await WaitForReadyAsync(session.Client, cancellationToken);
+        progress.Report("جارٍ البحث عن الجداول...");
+        var raw = await session.Client.EvaluateAsync(ExtractScript, cancellationToken);
+        var scan = JsonSerializer.Deserialize<PageScanPayload>(raw.GetRawText(), JsonOptions) ?? new PageScanPayload();
+        return new PageScanResult(scan.Tables, scan.HasPasswordInput, scan.Url);
     }
 
     public static void Save(string outputPath, PageTable table)
@@ -39,10 +58,15 @@ internal sealed class PageTableExport
         File.Move(tempPath, outputPath);
     }
 
-    private static async Task WaitForPageAsync(CdpClient cdp, IProgress<string> progress, CancellationToken cancellationToken)
+    private static async Task WaitForPageAsync(
+        CdpClient cdp,
+        IProgress<string> progress,
+        bool waitForTables,
+        CancellationToken cancellationToken)
     {
         var sawReady = false;
-        for (var second = 0; second < 45; second++)
+        var limit = waitForTables ? 45 : 20;
+        for (var second = 0; second < limit; second++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var state = await cdp.EvaluateAsync(
@@ -59,6 +83,11 @@ internal sealed class PageTableExport
             else if (ready == "complete")
             {
                 sawReady = true;
+                if (!waitForTables)
+                {
+                    return;
+                }
+
                 if (tables > 0 || second >= 8)
                 {
                     // Give a script-built table a moment to appear after the page is ready.
@@ -70,15 +99,38 @@ internal sealed class PageTableExport
             await Task.Delay(1000, cancellationToken);
         }
 
-        if (!sawReady)
+        if (!sawReady && waitForTables)
         {
             throw new InvalidOperationException("تعذّر فتح الصفحة. تحقق من الرابط ومن الاتصال بالإنترنت.");
+        }
+    }
+
+    private static async Task WaitForReadyAsync(CdpClient cdp, CancellationToken cancellationToken)
+    {
+        for (var second = 0; second < 20; second++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var ready = await cdp.EvaluateAsync("document.readyState", cancellationToken);
+            if (ready.GetString() == "complete")
+            {
+                return;
+            }
+
+            await Task.Delay(500, cancellationToken);
         }
     }
 
     private const string ExtractScript = """
         (() => {
           const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+          const isVisible = (el) => {
+            if (!el) return false;
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          };
+          const hasPasswordInput = [...document.querySelectorAll('input[type="password"]')].some(isVisible);
           const tables = [];
           for (const table of document.querySelectorAll('table')) {
             const rows = [...table.rows];
@@ -122,7 +174,7 @@ internal sealed class PageTableExport
             tables.push({ caption, headers, rows: data });
             if (tables.length >= 40) break;
           }
-          return tables;
+          return { url: location.href, hasPasswordInput, tables };
         })()
         """;
 
@@ -130,7 +182,16 @@ internal sealed class PageTableExport
     {
         PropertyNameCaseInsensitive = true,
     };
+
+    private sealed class PageScanPayload
+    {
+        public string Url { get; set; } = "";
+        public bool HasPasswordInput { get; set; }
+        public List<PageTable> Tables { get; set; } = [];
+    }
 }
+
+internal sealed record PageScanResult(IReadOnlyList<PageTable> Tables, bool HasPasswordInput, string Url);
 
 internal sealed class PageTable
 {
